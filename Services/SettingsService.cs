@@ -78,14 +78,15 @@ public static class SettingsService
         }
     }
 
-    private static void Normalize(AppSettings settings)
+    internal static void Normalize(AppSettings settings)
     {
+        settings.LyricFontSize = Math.Clamp(settings.LyricFontSize, 18, 30);
         settings.EdgeSide = string.Equals(settings.EdgeSide, "Left", StringComparison.OrdinalIgnoreCase)
             ? "Left"
             : "Right";
         settings.HoverDelayMs = Math.Clamp(settings.HoverDelayMs, 100, 1200);
         settings.CollapseDelayMs = Math.Clamp(settings.CollapseDelayMs, 200, 3000);
-        settings.HideDelayMs = Math.Clamp(settings.HideDelayMs, settings.CollapseDelayMs + 200, 6000);
+        settings.HideDelayMs = Math.Clamp(settings.HideDelayMs, 400, 6000);
         settings.PlayerCapHost = string.IsNullOrWhiteSpace(settings.PlayerCapHost)
             ? "127.0.0.1:8765"
             : settings.PlayerCapHost.Trim();

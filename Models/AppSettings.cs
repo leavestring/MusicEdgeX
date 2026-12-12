@@ -27,6 +27,8 @@ public sealed class AppSettings
     public string PlayerCapPlayer { get; set; } = string.Empty;
 
     public int LyricOffsetMs { get; set; }
+    public int LyricFontSize { get; set; } = 24;
+    public bool ShowTranslation { get; set; } = true;
 
     public AppSettings Clone() => new()
     {
@@ -40,6 +42,8 @@ public sealed class AppSettings
         UsePlayerCap = UsePlayerCap,
         PlayerCapHost = PlayerCapHost,
         PlayerCapPlayer = PlayerCapPlayer,
-        LyricOffsetMs = LyricOffsetMs
+        LyricOffsetMs = LyricOffsetMs,
+        LyricFontSize = LyricFontSize,
+        ShowTranslation = ShowTranslation
     };
 }

@@ -9,13 +9,50 @@
         TextOptions.TextRenderingMode="Grayscale" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextPrimary" Color="#F8F1FF"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#C7BBD9"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#A99ABB"/>
-        <SolidColorBrush x:Key="PanelBaseBrush" Color="#201A33"/>
-        <SolidColorBrush x:Key="RailBrush" Color="#2B2341"/>
-        <SolidColorBrush x:Key="LineBrush" Color="#463858"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#CDB1FF"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#F7F6FF"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#D0CDE2"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#ACA9C3"/>
+        <SolidColorBrush x:Key="PanelBaseBrush" Color="#191922"/>
+        <SolidColorBrush x:Key="RailBrush" Color="#242433"/>
+        <SolidColorBrush x:Key="LineBrush" Color="#383849"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#C4B0FF"/>
+
+        <ControlTemplate x:Key="Vinyl" TargetType="Control">
+            <Viewbox>
+                <Canvas Width="192" Height="192">
+                    <Ellipse Width="192" Height="192" Fill="#101019" Stroke="#706C8C" StrokeThickness="1.2"/>
+                    <Path Stroke="#323141" StrokeThickness="1.2"
+                          Data="M96,6 A90,90 0 1 1 95.9,6 Z M96,11 A85,85 0 1 1 95.9,11 Z
+                                M96,16 A80,80 0 1 1 95.9,16 Z M96,21 A75,75 0 1 1 95.9,21 Z
+                                M96,26 A70,70 0 1 1 95.9,26 Z M96,31 A65,65 0 1 1 95.9,31 Z
+                                M96,36 A60,60 0 1 1 95.9,36 Z M96,41 A55,55 0 1 1 95.9,41 Z
+                                M96,46 A50,50 0 1 1 95.9,46 Z M96,51 A45,45 0 1 1 95.9,51 Z"/>
+                    <Ellipse Width="188" Height="188" Canvas.Left="2" Canvas.Top="2">
+                        <Ellipse.Fill>
+                            <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                                <GradientStop Color="#00291E4E" Offset="0.27"/>
+                                <GradientStop Color="#36DDD5FF" Offset="0.44"/>
+                                <GradientStop Color="#05D5D1FF" Offset="0.51"/>
+                                <GradientStop Color="#30A8A6FF" Offset="0.58"/>
+                                <GradientStop Color="#003B375A" Offset="0.76"/>
+                            </LinearGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <Ellipse Canvas.Left="55" Canvas.Top="55" Width="82" Height="82">
+                        <Ellipse.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0.6,1">
+                                <GradientStop Color="#FFCBAC"/>
+                                <GradientStop Color="#DBA9EE" Offset="0.53"/>
+                                <GradientStop Color="#8983EB" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <Path Fill="#885852B7" Data="M55,96 Q70,108 86,102 T137,96 A41,41 0 0 1 55,96"/>
+                    <Path Fill="#995045A1" Data="M62,119 Q84,104 104,115 T135,108 A41,41 0 0 1 62,119"/>
+                    <Ellipse Canvas.Left="91" Canvas.Top="91" Width="10" Height="10" Fill="#191922" Stroke="#F2DCF7"/>
+                </Canvas>
+            </Viewbox>
+        </ControlTemplate>
 
         <Style x:Key="IconButton" TargetType="Button">
             <Setter Property="Width" Value="30"/>
@@ -50,14 +87,14 @@
             </Setter>
         </Style>
         <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
-            <Setter Property="Width" Value="52"/>
-            <Setter Property="Height" Value="42"/>
-            <Setter Property="Background" Value="#E1D1F7"/>
-            <Setter Property="Foreground" Value="#201A33"/>
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="#191922"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Face" CornerRadius="8" BorderThickness="1" BorderBrush="Transparent"
+                        <Border x:Name="Face" CornerRadius="23" BorderThickness="1" BorderBrush="Transparent"
                                 Background="{TemplateBinding Background}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -82,7 +119,7 @@
         <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
             <Setter Property="Width" Value="32"/>
             <Setter Property="Height" Value="34"/>
-            <Setter Property="Background" Value="#483761"/>
+            <Setter Property="Background" Value="#3A384F"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
 
@@ -93,7 +130,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
                         <Grid Height="18" Background="Transparent">
-                            <Border Height="3" VerticalAlignment="Center" CornerRadius="1.5"
+                            <Border Height="4" VerticalAlignment="Center" CornerRadius="2"
                                     Background="{TemplateBinding Background}"/>
                         </Grid>
                     </ControlTemplate>
@@ -116,16 +153,18 @@
                                                   Command="{x:Static Slider.DecreaseLarge}"/>
                                 </Track.DecreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb x:Name="Thumb" Width="10" Height="10">
+                                    <Thumb x:Name="Thumb" Width="10" Height="18">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="{StaticResource TextPrimary}"/>
+                                                <Grid Background="Transparent">
+                                                    <Ellipse Fill="{StaticResource TextPrimary}" Width="10" Height="10"/>
+                                                </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
                                 </Track.Thumb>
                                 <Track.IncreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SeekRepeatBase}" Background="#534465"
+                                    <RepeatButton Style="{StaticResource SeekRepeatBase}" Background="#454557"
                                                   Command="{x:Static Slider.IncreaseLarge}"/>
                                 </Track.IncreaseRepeatButton>
                             </Track>
@@ -143,15 +182,47 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="LyricContext" TargetType="TextBlock">
+        <Style x:Key="TextButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="Auto"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Background" Value="#10FFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style x:Key="LyricJump" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="26"/>
             <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Face" Background="Transparent" CornerRadius="5" Padding="13,0,4,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="Face" Property="Background" Value="#0DFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="#22FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LyricContext" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style x:Key="TimeText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
         </Style>
     </Window.Resources>
 
@@ -160,12 +231,17 @@
                 Background="{StaticResource PanelBaseBrush}" BorderBrush="{StaticResource LineBrush}"
                 BorderThickness="1,1,0,1">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="ColRail" Width="56"/>
-                    <ColumnDefinition x:Name="ColContent" Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border x:Name="Rail" Grid.Column="0" CornerRadius="16,0,0,16"
+                <Border x:Name="CoverGlow" CornerRadius="16,0,0,16" IsHitTestVisible="False"
+                        Background="{DynamicResource AccentBrush}" Opacity="0.12">
+                    <Border.OpacityMask>
+                        <RadialGradientBrush Center="0.16,0.13" GradientOrigin="0.16,0.13" RadiusX="0.95" RadiusY="0.50">
+                            <GradientStop Color="White" Offset="0"/>
+                            <GradientStop Color="Transparent" Offset="1"/>
+                        </RadialGradientBrush>
+                    </Border.OpacityMask>
+                </Border>
+                <Border x:Name="Rail" Width="56" HorizontalAlignment="Left" Visibility="Hidden"
+                        Panel.ZIndex="2" CornerRadius="16,0,0,16"
                         Background="{StaticResource RailBrush}" BorderBrush="{StaticResource LineBrush}"
                         BorderThickness="0,0,1,0">
                     <Grid Margin="8,17,8,15">
@@ -174,7 +250,7 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Border Width="38" Height="38" CornerRadius="9" Background="#3A3051"
+                        <Border Width="38" Height="38" CornerRadius="9" Background="#343247"
                                 HorizontalAlignment="Center">
                             <Grid>
                                 <Path Width="15" Height="16" Stretch="Uniform" Stroke="{StaticResource TextSecondary}"
@@ -199,7 +275,7 @@
                             <TextBlock x:Name="TxtRailLyric" Grid.Row="1" Text="待&#x0a;机"
                                        FontSize="13" FontWeight="Medium" TextAlignment="Center"
                                        HorizontalAlignment="Center" Foreground="{StaticResource TextSecondary}"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="152"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="300"
                                        LineHeight="22" LineStackingStrategy="BlockLineHeight"/>
                         </Grid>
                         <Button x:Name="BtnRailPlay" Grid.Row="2" Style="{StaticResource RailButton}"
@@ -210,7 +286,7 @@
                     </Grid>
                 </Border>
 
-                <Grid x:Name="ContentPanel" Grid.Column="1" Margin="20,17,19,14">
+                <Grid x:Name="ContentPanel" Margin="24,14,24,14">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -219,9 +295,12 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="0,0,0,14">
-                        <TextBlock x:Name="TxtSource" Text="待机" Foreground="{StaticResource TextSecondary}"
-                                   FontSize="12" FontWeight="SemiBold" Margin="0,0,100,0"
+                    <Grid Margin="0,0,0,10">
+                        <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round" HorizontalAlignment="Left" VerticalAlignment="Center"
+                              Data="M2,6 V10 M6,3 V13 M10,1 V15 M14,5 V11 M18,7 V9"/>
+                        <TextBlock x:Name="TxtSource" Text="MusicEdgeX" Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12" FontWeight="SemiBold" Margin="28,0,96,0"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="BtnSettings" Style="{StaticResource IconButton}"
@@ -243,26 +322,24 @@
                         </StackPanel>
                     </Grid>
 
-                    <Grid x:Name="TrackHeader" Grid.Row="1" Margin="0,0,0,15" Visibility="Collapsed">
+                    <Grid x:Name="TrackHeader" Grid.Row="1" Margin="0,0,0,10" Visibility="Collapsed">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="53"/>
+                            <ColumnDefinition Width="70"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Width="53" Height="53" CornerRadius="9" Background="#332948">
+                        <Border Width="70" Height="70" CornerRadius="9">
                             <Grid>
-                                <Path Width="19" Height="20" Stretch="Uniform" Stroke="{StaticResource TextSecondary}"
-                                      StrokeThickness="1.5" StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round" Data="M9,17 V5 L20,3 V15 M9,17 C9,20 3,21 3,18 C3,15 9,14 9,17 M20,15 C20,18 14,19 14,16 C14,13 20,12 20,15"/>
+                                <Control Template="{StaticResource Vinyl}" Focusable="False"/>
                                 <Border x:Name="AlbumArtLayer" CornerRadius="9" Opacity="0">
                                     <Border.Background><ImageBrush x:Name="AlbumArtBrush" Stretch="UniformToFill"/></Border.Background>
                                 </Border>
                             </Grid>
                         </Border>
-                        <StackPanel Grid.Column="1" Margin="11,0,4,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtSongTitle" Text="未在播放" FontSize="16" FontWeight="SemiBold"
+                        <StackPanel Grid.Column="1" Margin="15,0,6,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtSongTitle" Text="未在播放" FontSize="19" FontWeight="SemiBold"
                                        TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimary}"/>
-                            <TextBlock x:Name="TxtArtist" Text="MusicEdgeX" FontSize="12" Margin="0,5,0,0"
+                            <TextBlock x:Name="TxtArtist" Text="MusicEdgeX" FontSize="13" Margin="0,6,0,0"
                                        TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextMuted}"/>
                         </StackPanel>
                         <Button x:Name="BtnOpenPlayer" Grid.Column="2" Style="{StaticResource IconButton}"
@@ -273,14 +350,57 @@
                         </Button>
                     </Grid>
 
-                    <Grid x:Name="LyricBlock" Grid.Row="2" ClipToBounds="True">
+                    <Grid x:Name="Standby" Grid.Row="1" Grid.RowSpan="3" Margin="0,0,0,18">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"/>
-                        <StackPanel Margin="0,8,0,8" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtLyricPrev" Style="{StaticResource LyricContext}" Margin="13,0,0,12"/>
+                        <Viewbox MaxHeight="210" Margin="0,0,0,10">
+                            <Canvas Width="260" Height="212">
+                                <Ellipse Width="260" Height="212">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#765291CF"/>
+                                            <GradientStop Color="#005291CF" Offset="1"/>
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Control Canvas.Left="34" Canvas.Top="10" Width="192" Height="192"
+                                         Template="{StaticResource Vinyl}" Focusable="False"/>
+                                <Canvas Canvas.Left="34" Canvas.Top="10">
+                                    <Path Stroke="#9795B6" StrokeThickness="4" StrokeLineJoin="Round" Data="M190,28 L180,103 L156,131"/>
+                                    <Path Stroke="#EBE7FF" StrokeThickness="9" Data="M166,119 L151,137"/>
+                                    <Ellipse Canvas.Left="177" Canvas.Top="15" Width="26" Height="26" Fill="#353449" Stroke="#BAB8D4" StrokeThickness="3"/>
+                                    <Ellipse Canvas.Left="186" Canvas.Top="24" Width="8" Height="8" Fill="#C4B0FF"/>
+                                </Canvas>
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel Grid.Row="1">
+                            <TextBlock Text="等一首歌" FontSize="24" FontWeight="SemiBold" TextAlignment="Center"
+                                       Foreground="{StaticResource TextPrimary}"/>
+                            <TextBlock Text="打开音乐客户端，播放一首喜欢的歌" TextAlignment="Center"
+                                       Margin="0,7,0,20" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                            <UniformGrid Columns="3" Margin="-3,0">
+                                <Button Style="{StaticResource TextButton}" Height="34" Margin="3,0" Content="QQ 音乐"
+                                        ToolTip="打开 QQ 音乐" Click="LaunchPlayer_Click"/>
+                                <Button Style="{StaticResource TextButton}" Height="34" Margin="3,0" Content="网易云音乐"
+                                        ToolTip="打开网易云音乐" Click="LaunchPlayer_Click"/>
+                                <Button Style="{StaticResource TextButton}" Height="34" Margin="3,0" Content="Spotify"
+                                        ToolTip="打开 Spotify" Click="LaunchPlayer_Click"/>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid x:Name="LyricBlock" Grid.Row="2" SizeChanged="LyricBlock_SizeChanged" ClipToBounds="True" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Margin="0,3" VerticalAlignment="Center">
+                            <Button x:Name="BtnLyricPrev" Style="{StaticResource LyricJump}" Margin="0,0,0,2"
+                                    Click="LyricJump_Click" ToolTip="跳到上一句">
+                                <TextBlock x:Name="TxtLyricPrev" Style="{StaticResource LyricContext}"/>
+                            </Button>
                             <Grid>
                                 <Border x:Name="LyricLightLayer" Margin="0,-7,0,-7" Opacity="0"
                                         IsHitTestVisible="False">
@@ -299,7 +419,7 @@
                                 <Rectangle x:Name="LyricAccent" Width="3" Height="13" RadiusX="1.5" RadiusY="1.5"
                                            Margin="0,10,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                                            Fill="{DynamicResource AccentBrush}"/>
-                                <TextBlock x:Name="TxtLyricCurrent" Text="等一首歌" Margin="13,0,0,0"
+                                <TextBlock x:Name="TxtLyricCurrent" Text="暂无歌词" Margin="13,0,0,0"
                                            Foreground="{StaticResource TextPrimary}" FontSize="24" FontWeight="SemiBold"
                                            FontFamily="Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI"
                                            LineHeight="32" LineStackingStrategy="BlockLineHeight"
@@ -310,26 +430,54 @@
                             <TextBlock x:Name="TxtLyricTranslation" Margin="13,5,0,0" FontSize="13"
                                        Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
                                        LineHeight="17" LineStackingStrategy="BlockLineHeight" MaxHeight="34"
-                                       TextTrimming="CharacterEllipsis">
-                                <Run Text="请在 QQ 音乐、网易云音乐等客户端开始播放。"/>
-                            </TextBlock>
-                            <TextBlock x:Name="TxtLyricNext" Style="{StaticResource LyricContext}" Margin="13,11,0,0"/>
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="BtnLyricNext" Style="{StaticResource LyricJump}" Margin="0,2,0,0"
+                                    Click="LyricJump_Click" ToolTip="跳到下一句">
+                                <TextBlock x:Name="TxtLyricNext" Style="{StaticResource LyricContext}"/>
+                            </Button>
                         </StackPanel>
-                        <TextBlock x:Name="TxtBridgeStatus" Grid.Row="1" FontSize="11" Margin="0,0,0,8"
-                                   Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                        <DockPanel Grid.Row="1" Margin="0,2,0,0">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=SeekHint, Path=Visibility}" Value="Visible">
+                                            <Setter Property="Visibility" Value="Hidden"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <Button DockPanel.Dock="Right" x:Name="BtnImport" Style="{StaticResource TextButton}"
+                                    Height="26" Width="68" Content="导入 LRC" Click="ImportLrc_Click" ToolTip="为当前歌曲导入本地歌词"/>
+                            <Button DockPanel.Dock="Right" x:Name="BtnClear" Style="{StaticResource IconButton}"
+                                    Width="44" Height="26" FontSize="12" Foreground="{StaticResource TextMuted}" Content="移除" Visibility="Collapsed" ToolTip="移除本地歌词" Click="ClearLrc_Click"/>
+                            <TextBlock x:Name="TxtBridgeStatus" VerticalAlignment="Center" FontSize="11" Margin="0,0,5,0"
+                                       Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <Border x:Name="SeekHint" Visibility="Collapsed" IsHitTestVisible="False" Grid.Row="1" Height="26"
+                                Background="#FC363448" BorderBrush="#50635F83" BorderThickness="1" CornerRadius="7"
+                                HorizontalAlignment="Stretch" Padding="10,0"
+                                Margin="0,2,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtSeekTime" Foreground="{DynamicResource AccentBrush}"
+                                           FontWeight="SemiBold" FontSize="12"/>
+                                <TextBlock x:Name="TxtSeekLine" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="220" Foreground="{StaticResource TextPrimary}" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
                     </Grid>
 
-                    <Grid Grid.Row="3" Margin="0,1,0,9">
+                    <Grid x:Name="Timeline" Visibility="Collapsed" Grid.Row="3" Margin="0,1,0,5">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="20"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Slider x:Name="SliderSeek" Style="{StaticResource SeekSlider}"
+                        <Slider x:Name="SliderSeek" Cursor="Hand" Style="{StaticResource SeekSlider}"
                                 Minimum="0" Maximum="1" IsEnabled="False"
                                 AutomationProperties.Name="播放进度"
                                 PreviewMouseLeftButtonDown="SliderSeek_PreviewMouseLeftButtonDown"
                                 PreviewMouseLeftButtonUp="SliderSeek_PreviewMouseLeftButtonUp"
                                 LostMouseCapture="SliderSeek_LostMouseCapture"
+                                MouseMove="SliderSeek_MouseMove"
                                 MouseLeave="SliderSeek_MouseLeave"
                                 PreviewKeyDown="SliderSeek_PreviewKeyDown"
                                 ValueChanged="SliderSeek_ValueChanged"/>
@@ -340,11 +488,11 @@
 
                     <Grid Grid.Row="4">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="44"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <Grid>
-                            <Button x:Name="BtnShuffle" Style="{StaticResource IconButton}" IsEnabled="False"
+                        <Grid x:Name="Transport" Height="48" Visibility="Collapsed">
+                            <Button x:Name="BtnShuffle" ToolTipService.ShowOnDisabled="True" Style="{StaticResource IconButton}" IsEnabled="False"
                                     HorizontalAlignment="Left" Click="BtnShuffle_Click" ToolTip="随机播放">
                                 <Path x:Name="ShuffleIcon" Width="16" Height="15" Stretch="Uniform"
                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -354,25 +502,25 @@
                             </Button>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                 <Button x:Name="BtnPrevious" Style="{StaticResource IconButton}"
-                                        Width="37" Height="38" IsEnabled="False" Click="BtnPrevious_Click" ToolTip="上一首">
+                                        Width="42" Height="42" IsEnabled="False" Click="BtnPrevious_Click" ToolTip="上一首">
                                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource TextPrimary}"
                                           StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" Data="M7,6 V18 M18,6 L7,12 L18,18 Z"/>
+                                          StrokeEndLineCap="Round" Fill="{StaticResource TextPrimary}" Data="M7,6 V18 M18,6 L7,12 L18,18 Z"/>
                                 </Button>
-                                <Button x:Name="BtnPlayPause" Style="{StaticResource PlayButton}" Margin="8,0"
+                                <Button x:Name="BtnPlayPause" Style="{StaticResource PlayButton}" Margin="16,0"
                                         IsEnabled="False" Click="BtnPlayPause_Click" ToolTip="播放">
                                     <Path x:Name="PlayIcon" Width="15" Height="16" Stretch="Uniform"
                                           Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
                                           Data="M8,5v14l11,-7z"/>
                                 </Button>
                                 <Button x:Name="BtnNext" Style="{StaticResource IconButton}"
-                                        Width="37" Height="38" IsEnabled="False" Click="BtnNext_Click" ToolTip="下一首">
+                                        Width="42" Height="42" IsEnabled="False" Click="BtnNext_Click" ToolTip="下一首">
                                     <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource TextPrimary}"
                                           StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" Data="M17,6 V18 M6,6 L17,12 L6,18 Z"/>
+                                          StrokeEndLineCap="Round" Fill="{StaticResource TextPrimary}" Data="M17,6 V18 M6,6 L17,12 L6,18 Z"/>
                                 </Button>
                             </StackPanel>
-                            <Button x:Name="BtnLike" Style="{StaticResource IconButton}" IsEnabled="False"
+                            <Button x:Name="BtnLike" ToolTipService.ShowOnDisabled="True" Style="{StaticResource IconButton}" IsEnabled="False"
                                     HorizontalAlignment="Right" Click="BtnLike_Click" ToolTip="收藏到 QQ 音乐">
                                 <Path Width="16" Height="15" Stretch="Uniform"
                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -421,7 +569,7 @@
         </Grid>
 
         <Border x:Name="ToastHost" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                Margin="56,0,0,65" Padding="11,8" CornerRadius="8"
+                Margin="12,0,12,65" Padding="11,8" CornerRadius="8"
                 Background="#3A2E52" BorderBrush="#665477" BorderThickness="1"
                 Opacity="0" IsHitTestVisible="False" Panel.ZIndex="10">
             <TextBlock x:Name="TxtToast" Foreground="{StaticResource TextPrimary}" FontSize="12"/>

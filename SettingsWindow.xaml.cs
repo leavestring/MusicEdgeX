@@ -1,12 +1,13 @@
 using System.Windows;
 using System.Windows.Input;
 using MusicEdge.Models;
+using MusicEdge.Services;
 
 namespace MusicEdge;
 
 public partial class SettingsWindow : Window
 {
-    private readonly AppSettings _draft;
+    private AppSettings _draft;
     private bool _loading;
 
     public AppSettings? ResultSettings { get; private set; }
@@ -17,6 +18,10 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         MaxHeight = Math.Max(MinHeight, SystemParameters.WorkArea.Height - 24);
 
+        SliderSize.ValueChanged += (_, _) => UpdateValueLabels();
+        CbTranslation.Checked += (_, _) => UpdateValueLabels();
+        CbTranslation.Unchecked += (_, _) => UpdateValueLabels();
+        TxtCapHost.TextChanged += (_, _) => TxtError.Visibility = Visibility.Collapsed;
         SliderHover.ValueChanged += (_, _) => UpdateValueLabels();
         SliderCollapse.ValueChanged += (_, _) => UpdateValueLabels();
         SliderHide.ValueChanged += (_, _) => UpdateValueLabels();
@@ -32,6 +37,9 @@ public partial class SettingsWindow : Window
     {
         _loading = true;
 
+        TxtError.Visibility = Visibility.Collapsed;
+        SliderSize.Value = _draft.LyricFontSize;
+        CbTranslation.IsChecked = _draft.ShowTranslation;
         RbLeft.IsChecked = _draft.EdgeSide == "Left";
         RbRight.IsChecked = _draft.EdgeSide != "Left";
 
@@ -55,6 +63,9 @@ public partial class SettingsWindow : Window
     {
         if (_loading) return;
 
+        TxtSize.Text = $"{SliderSize.Value:0}";
+        PreviewLine.FontSize = SliderSize.Value;
+        PreviewTranslation.Visibility = CbTranslation.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         TxtHoverValue.Text = $"{SliderHover.Value:0} ms";
         TxtCollapseValue.Text = $"{SliderCollapse.Value:0} ms";
         TxtHideValue.Text = $"{SliderHide.Value:0} ms";
@@ -63,6 +74,8 @@ public partial class SettingsWindow : Window
 
     private void ApplyToDraft()
     {
+        _draft.LyricFontSize = (int)SliderSize.Value;
+        _draft.ShowTranslation = CbTranslation.IsChecked == true;
         _draft.EdgeSide = RbLeft.IsChecked == true ? "Left" : "Right";
         _draft.HoverDelayMs = (int)Math.Round(SliderHover.Value);
         _draft.CollapseDelayMs = (int)Math.Round(SliderCollapse.Value);
@@ -81,6 +94,15 @@ public partial class SettingsWindow : Window
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         ApplyToDraft();
+        if (_draft.UsePlayerCap && !PlayerCapService.IsValidHost(_draft.PlayerCapHost))
+        {
+            Pages.SelectedIndex = 2;
+            TxtError.Text = "请输入主机名或地址和端口，例如 127.0.0.1:8765";
+            TxtError.Visibility = Visibility.Visible;
+            TxtCapHost.Focus();
+            TxtCapHost.SelectAll();
+            return;
+        }
         ResultSettings = _draft.Clone();
         DialogResult = true;
     }
@@ -92,23 +114,8 @@ public partial class SettingsWindow : Window
 
     private void BtnReset_Click(object sender, RoutedEventArgs e)
     {
-        var defaults = new AppSettings();
-
-        _loading = true;
-        RbRight.IsChecked = true;
-        SliderHover.Value = defaults.HoverDelayMs;
-        SliderCollapse.Value = defaults.CollapseDelayMs;
-        SliderHide.Value = defaults.HideDelayMs;
-        CbFullscreen.IsChecked = defaults.DisableInFullscreen;
-        CbAutoStart.IsChecked = defaults.AutoStart;
-        CbStartPinned.IsChecked = defaults.StartPinned;
-        CbPlayerCap.IsChecked = defaults.UsePlayerCap;
-        TxtCapHost.Text = defaults.PlayerCapHost;
-        TxtCapPlayer.Text = defaults.PlayerCapPlayer;
-        SliderLyricOffset.Value = defaults.LyricOffsetMs;
-        _loading = false;
-
-        UpdateValueLabels();
+        _draft = new AppSettings();
+        LoadSettings();
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

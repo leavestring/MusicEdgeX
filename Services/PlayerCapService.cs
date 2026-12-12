@@ -509,6 +509,15 @@ public sealed class PlayerCapService : IDisposable
     private static T? Read<T>(JsonElement element) =>
         element.ValueKind == JsonValueKind.Object ? element.Deserialize<T>(JsonOptions) : default;
 
+    internal static bool IsValidHost(string host)
+    {
+        string value = host.Trim().TrimEnd('/');
+        if (value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) value = value[7..];
+        else if (value.StartsWith("ws://", StringComparison.OrdinalIgnoreCase)) value = value[5..];
+        return value.Length > 0 && !value.EndsWith(':') && value.IndexOfAny(['/', '\\', '?', '#', '@']) < 0 &&
+               Uri.TryCreate($"http://{value}", UriKind.Absolute, out var uri) && uri.Port > 0;
+    }
+
     private static string NormalizeHost(string host)
     {
         var value = string.IsNullOrWhiteSpace(host) ? "127.0.0.1:8765" : host.Trim();

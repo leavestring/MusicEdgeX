@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="MusicEdgeX 设置"
-        Width="460" Height="700" MinHeight="420"
+        Width="460" Height="512" MinHeight="420"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -18,11 +18,11 @@
         TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="TextPrimary" Color="#F8F1FF"/>
-        <SolidColorBrush x:Key="TextSecondary" Color="#C7BBD9"/>
-        <SolidColorBrush x:Key="TextMuted" Color="#AAA0BE"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#CDB1FF"/>
-        <SolidColorBrush x:Key="LineBrush" Color="#463858"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#F7F6FF"/>
+        <SolidColorBrush x:Key="TextSecondary" Color="#D0CDE2"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#ACA9C3"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#C4B0FF"/>
+        <SolidColorBrush x:Key="LineBrush" Color="#383849"/>
 
         <Style x:Key="SectionTitle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
@@ -78,7 +78,7 @@
                                 <Setter TargetName="Bg" Property="Background"
                                         Value="{StaticResource AccentBrush}"/>
                                 <Setter TargetName="Bg" Property="BorderBrush" Value="#00FFFFFF"/>
-                                <Setter Property="Foreground" Value="#201A33"/>
+                                <Setter Property="Foreground" Value="#191922"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Opacity" Value="0.85"/>
@@ -89,6 +89,31 @@
             </Setter>
         </Style>
 
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Tab" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="0,0,0,2" Padding="4,10,4,11">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Tab" Property="TextElement.FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SwitchCheck" TargetType="CheckBox">
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
             <Setter Property="FontSize" Value="13"/>
@@ -105,7 +130,7 @@
                             <ContentPresenter VerticalAlignment="Center"/>
                             <Border x:Name="Track" Grid.Column="1" Width="38" Height="22"
                                     CornerRadius="11" Background="#22FFFFFF">
-                                <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#C7BBD9"
+                                <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#D0CDE2"
                                          HorizontalAlignment="Left" Margin="3,0,0,0"/>
                             </Border>
                         </Grid>
@@ -115,7 +140,7 @@
                                         Value="{StaticResource AccentBrush}"/>
                                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
                                 <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
-                                <Setter TargetName="Knob" Property="Fill" Value="#201A33"/>
+                                <Setter TargetName="Knob" Property="Fill" Value="#191922"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Track" Property="Opacity" Value="0.86"/>
@@ -139,7 +164,7 @@
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
                                                 <Grid Height="20" Background="Transparent">
-                                                    <Border Height="3" VerticalAlignment="Center"
+                                                    <Border Height="4" VerticalAlignment="Center"
                                                             Background="{StaticResource AccentBrush}"/>
                                                 </Grid>
                                             </ControlTemplate>
@@ -147,11 +172,12 @@
                                     </RepeatButton>
                                 </Track.DecreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="12" Height="12">
+                                    <Thumb Width="12" Height="20">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="{StaticResource TextPrimary}"
-                                                         Width="12" Height="12"/>
+                                                <Grid Background="Transparent">
+                                                    <Ellipse Fill="{StaticResource TextPrimary}" Width="12" Height="12"/>
+                                                </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -161,7 +187,7 @@
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
                                                 <Grid Height="20" Background="Transparent">
-                                                    <Border Height="3" VerticalAlignment="Center"
+                                                    <Border Height="4" VerticalAlignment="Center"
                                                             Background="#26FFFFFF"/>
                                                 </Grid>
                                             </ControlTemplate>
@@ -207,7 +233,7 @@
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Height" Value="34"/>
             <Setter Property="Padding" Value="22,0"/>
-            <Setter Property="Foreground" Value="#201A33"/>
+            <Setter Property="Foreground" Value="#191922"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -235,7 +261,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" CornerRadius="10" Background="#302642"
+                        <Border x:Name="Bg" CornerRadius="10" Background="#292937"
                                 BorderBrush="#16FFFFFF" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -281,7 +307,7 @@
     </Window.Resources>
 
     <Border CornerRadius="14" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
-            Background="#201A33">
+            Background="#191922">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="65"/>
@@ -289,8 +315,7 @@
                 <RowDefinition Height="64"/>
             </Grid.RowDefinitions>
 
-            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1"
-                    Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+            <Border Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <Grid Margin="24,0,18,0">
                     <TextBlock Text="MusicEdgeX 设置" Foreground="{StaticResource TextPrimary}" FontSize="20"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -304,91 +329,136 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="24,20,23,20">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="歌词与播放器"/>
-                    <CheckBox x:Name="CbPlayerCap" Style="{StaticResource SwitchCheck}" Content="连接 PlayerCap 歌词桥接"/>
+            <TabControl x:Name="Pages" Grid.Row="1">
+                <TabControl.Template>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                                <UniformGrid IsItemsHost="True" Rows="1" Margin="20,0"/>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          CanContentScroll="False" Focusable="False">
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                                  Margin="24,20" Cursor="Arrow"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </ControlTemplate>
+                </TabControl.Template>
+                <TabItem Header="歌词显示">
+                  <StackPanel>
+                    <Border Height="92" Background="#282737" CornerRadius="10" Margin="0,0,0,18">
+                        <StackPanel VerticalAlignment="Center" Margin="18,0">
+                            <TextBlock x:Name="PreviewLine" Foreground="{StaticResource TextPrimary}"
+                                       FontWeight="SemiBold" Text="风吹过，夜色正好"/>
+                            <TextBlock x:Name="PreviewTranslation" Foreground="{StaticResource TextSecondary}"
+                                       FontSize="13" Text="A breeze on a perfect night" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="主歌词字号"/>
+                        <TextBlock x:Name="TxtSize" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"/>
+                    </Grid>
+                    <Slider x:Name="SliderSize" Style="{StaticResource SettingsSlider}" Minimum="18" Maximum="30"
+                            AutomationProperties.Name="主歌词字号" TickFrequency="1" IsSnapToTickEnabled="True"
+                            SmallChange="1" LargeChange="2" Margin="0,3,0,12"/>
+                    <CheckBox x:Name="CbTranslation" Style="{StaticResource SwitchCheck}" Content="有译文时显示双语歌词"/>
                     <Grid Margin="0,5,0,0">
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="歌词同步"/>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="歌词同步偏移"/>
                         <TextBlock x:Name="TxtLyricOffset" HorizontalAlignment="Right"
                                    Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
                     </Grid>
                     <Slider x:Name="SliderLyricOffset" Style="{StaticResource SettingsSlider}"
                             AutomationProperties.Name="歌词同步偏移，毫秒"
                             IsSnapToTickEnabled="True" SmallChange="100" LargeChange="500" Margin="0,3,0,0"/>
-                    <TextBlock Style="{StaticResource HintText}" Text="正值让歌词提前，负值让歌词延后。" Margin="0,0,0,14"/>
+                    <TextBlock Style="{StaticResource HintText}" Text="正值让歌词提前，负值让歌词延后。" Margin="0,4,0,0"/>
 
-                    <Grid Margin="0,0,0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="14"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <Label Content="服务地址" Target="{Binding ElementName=TxtCapHost}"
-                                   Foreground="{StaticResource TextSecondary}" Padding="0,0,0,5"/>
-                            <TextBox x:Name="TxtCapHost" Style="{StaticResource SettingsTextBox}"
-                                     AutomationProperties.Name="PlayerCap 服务地址"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <Label Content="桥接播放器（可选）" Target="{Binding ElementName=TxtCapPlayer}"
-                                   Foreground="{StaticResource TextSecondary}" Padding="0,0,0,5"/>
-                            <TextBox x:Name="TxtCapPlayer" Style="{StaticResource SettingsTextBox}"
-                                     AutomationProperties.Name="桥接播放器"/>
-                        </StackPanel>
+                  </StackPanel>
+                </TabItem>
+                <TabItem Header="屏幕边缘">
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <RadioButton x:Name="RbLeft" Style="{StaticResource EdgeRadio}" GroupName="Edge" Content="左侧边缘"/>
+                        <RadioButton x:Name="RbRight" Style="{StaticResource EdgeRadio}" GroupName="Edge" Content="右侧边缘" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <Grid>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="悬停后展开延迟"/>
+                        <TextBlock x:Name="TxtHoverValue" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
                     </Grid>
-                    <TextBlock Style="{StaticResource HintText}"
-                               Text="播放器留空时跟随 PlayerCap。填入 qqmusic 可固定桥接 QQ 音乐。"/>
-
+                    <Slider x:Name="SliderHover" Style="{StaticResource SettingsSlider}"
+                            AutomationProperties.Name="悬停后展开延迟"
+                            Minimum="100" Maximum="1200" TickFrequency="50" SmallChange="50"
+                            IsSnapToTickEnabled="True" Margin="0,3,0,9"/>
+                    <Grid>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="移开后收起延迟"/>
+                        <TextBlock x:Name="TxtCollapseValue" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
+                    </Grid>
+                    <Slider x:Name="SliderCollapse" Style="{StaticResource SettingsSlider}"
+                            AutomationProperties.Name="移开后收起延迟"
+                            Minimum="200" Maximum="3000" TickFrequency="50" SmallChange="50"
+                            IsSnapToTickEnabled="True" Margin="0,3,0,9"/>
+                    <Grid>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="歌词轨停留时间"/>
+                        <TextBlock x:Name="TxtHideValue" HorizontalAlignment="Right"
+                                   Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
+                    </Grid>
+                    <Slider x:Name="SliderHide" Style="{StaticResource SettingsSlider}"
+                            AutomationProperties.Name="歌词轨停留时间"
+                            Minimum="400" Maximum="6000" TickFrequency="100" SmallChange="100"
+                            IsSnapToTickEnabled="True" Margin="0,3,0,0"/>
+                    <TextBlock Style="{StaticResource HintText}" Margin="0,4,0,16" Text="面板收起后，歌词轨会再停留这段时间。"/>
+                    <CheckBox x:Name="CbFullscreen" Style="{StaticResource SwitchCheck}" Content="全屏时自动隐藏未固定的面板"/>
+                  </StackPanel>
+                </TabItem>
+                <TabItem Header="播放器">
+                  <StackPanel>
+                    <CheckBox x:Name="CbPlayerCap" Style="{StaticResource SwitchCheck}" Content="连接 PlayerCap 歌词桥接"/>
+                    <StackPanel IsEnabled="{Binding IsChecked, ElementName=CbPlayerCap}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.45"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <Label Content="服务地址" Target="{Binding ElementName=TxtCapHost}"
+                                       Foreground="{StaticResource TextSecondary}" Padding="0,0,0,5"/>
+                                <TextBox x:Name="TxtCapHost" Style="{StaticResource SettingsTextBox}"
+                                         AutomationProperties.Name="PlayerCap 服务地址"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <Label Content="桥接播放器（可选）" Target="{Binding ElementName=TxtCapPlayer}"
+                                       Foreground="{StaticResource TextSecondary}" Padding="0,0,0,5"/>
+                                <TextBox x:Name="TxtCapPlayer" Style="{StaticResource SettingsTextBox}"
+                                         AutomationProperties.Name="桥接播放器"/>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Style="{StaticResource HintText}"
+                                   Text="播放器留空时跟随 PlayerCap。填入 qqmusic 可固定桥接 QQ 音乐。"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TxtError" Visibility="Collapsed" TextWrapping="Wrap"
+                               Foreground="#FFB5B5" Margin="0,6,0,0" AutomationProperties.LiveSetting="Assertive"/>
                     <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
                             Margin="0,20,0,0" Padding="0,17,0,0">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="屏幕边缘"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                                <RadioButton x:Name="RbLeft" Style="{StaticResource EdgeRadio}" GroupName="Edge" Content="左侧边缘"/>
-                                <RadioButton x:Name="RbRight" Style="{StaticResource EdgeRadio}" GroupName="Edge" Content="右侧边缘" Margin="8,0,0,0"/>
-                            </StackPanel>
-                            <Grid>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="悬停后展开延迟"/>
-                                <TextBlock x:Name="TxtHoverValue" HorizontalAlignment="Right"
-                                           Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
-                            </Grid>
-                            <Slider x:Name="SliderHover" Style="{StaticResource SettingsSlider}"
-                                    AutomationProperties.Name="悬停后展开延迟"
-                                    Minimum="100" Maximum="1200" TickFrequency="50" SmallChange="50"
-                                    IsSnapToTickEnabled="True" Margin="0,3,0,9"/>
-                            <Grid>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="移开后收起延迟"/>
-                                <TextBlock x:Name="TxtCollapseValue" HorizontalAlignment="Right"
-                                           Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
-                            </Grid>
-                            <Slider x:Name="SliderCollapse" Style="{StaticResource SettingsSlider}"
-                                    AutomationProperties.Name="移开后收起延迟"
-                                    Minimum="200" Maximum="3000" TickFrequency="50" SmallChange="50"
-                                    IsSnapToTickEnabled="True" Margin="0,3,0,9"/>
-                            <Grid>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="完全隐藏延迟"/>
-                                <TextBlock x:Name="TxtHideValue" HorizontalAlignment="Right"
-                                           Foreground="{StaticResource TextPrimary}" FontSize="12" FontFamily="Consolas"/>
-                            </Grid>
-                            <Slider x:Name="SliderHide" Style="{StaticResource SettingsSlider}"
-                                    AutomationProperties.Name="完全隐藏延迟"
-                                    Minimum="500" Maximum="6000" TickFrequency="100" SmallChange="100"
-                                    IsSnapToTickEnabled="True" Margin="0,3,0,0"/>
-                        </StackPanel>
-                    </Border>
-
-                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
-                            Margin="0,17,0,0" Padding="0,17,0,0">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="启动与全屏"/>
-                            <CheckBox x:Name="CbFullscreen" Style="{StaticResource SwitchCheck}" Content="全屏时自动隐藏"/>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="启动选项"/>
                             <CheckBox x:Name="CbAutoStart" Style="{StaticResource SwitchCheck}" Content="开机自动启动 MusicEdgeX"/>
-                            <CheckBox x:Name="CbStartPinned" Style="{StaticResource SwitchCheck}" Content="启动后直接显示面板"/>
+                            <CheckBox x:Name="CbStartPinned" Style="{StaticResource SwitchCheck}" Content="启动后显示并固定面板"/>
                         </StackPanel>
                     </Border>
-                </StackPanel>
-            </ScrollViewer>
+                  </StackPanel>
+                </TabItem>
+            </TabControl>
 
             <Border Grid.Row="2" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
                 <DockPanel Margin="24,0" LastChildFill="False">

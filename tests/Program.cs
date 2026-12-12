@@ -32,6 +32,44 @@ Check(JsonSerializer.Deserialize<AppSettings>("""{"EdgeSide":"Left"}""")!.Clone(
     "Settings without an offset keep zero");
 Check(new AppSettings { LyricOffsetMs = -400 }.Clone().LyricOffsetMs == -400, "Offset survives settings clone");
 
+var legacySettings = JsonSerializer.Deserialize<AppSettings>("{}")!;
+Check(legacySettings.LyricFontSize == 24 && legacySettings.ShowTranslation, "Existing settings keep bilingual lyrics");
+var custom = new AppSettings { ShowTranslation = false, LyricFontSize = 48, CollapseDelayMs = 2800, HideDelayMs = 500 }.Clone();
+SettingsService.Normalize(custom);
+Check(!custom.ShowTranslation && custom.LyricFontSize == 30, "Display settings clone and clamp");
+Check(custom.HideDelayMs == 500, "Rail delay is independent of the expanded panel delay");
+foreach (var host in new[] { "127.0.0.1:8765", "http://localhost:8765/", "ws://[::1]:8765" })
+    Check(PlayerCapService.IsValidHost(host), $"Valid bridge address {host}");
+foreach (var host in new[] { "host:99999", "localhost:0", "a b", "user@host", "http://", "host/ws", "https://example.com" })
+    Check(!PlayerCapService.IsValidHost(host), $"Invalid bridge address {host}");
+
+var lrc = LrcReader.Parse("""
+    [ti:测试]
+    [00:05.01][01:02.345] 重复的副歌
+    [00:02.5]第一行
+    [00:02.50]第一行
+    [00:02.500]First line
+    [00:03]
+    [00:78]无效时间
+    [offset:+100]
+    """);
+Check(lrc.Count == 3 && lrc[0].Text == "第一行" && lrc[0].Translation == "First line", "Bilingual LRC and duplicates");
+Check(lrc[0].Start.TotalMilliseconds == 2400 && lrc[1].Start.TotalMilliseconds == 4910 &&
+      lrc[2].Start.TotalMilliseconds == 62245 && lrc[1].Text == lrc[2].Text, "Repeated LRC stamps, precision and offset");
+var delayed = LrcReader.Parse("[offset:-500]\n[00:00]开始");
+Check(delayed[0].Start.TotalMilliseconds == 500, "Negative LRC offset delays the line");
+try
+{
+    LrcReader.Parse("[ar:歌手]\n纯文本");
+    throw new InvalidOperationException("Untimed LRC should fail");
+}
+catch (InvalidDataException) { }
+var duration = TimeSpan.FromMinutes(2);
+foreach (int offset in new[] { -800, 0, 200 })
+    Check(LyricTiming.FindLine(lrc, LyricTiming.SeekTarget(lrc[1], offset, duration), offset) == 1, "Jump follows lyric offset");
+Check(LyricTiming.SeekTarget(lrc[0], 3000, duration) == TimeSpan.Zero &&
+      LyricTiming.SeekTarget(lrc[2], -3000, TimeSpan.FromSeconds(60)) == TimeSpan.FromSeconds(60), "Jump stays inside song");
+
 var system = new TrackInfo
 {
     Title = "晴天", Artist = "周杰伦", SourceAppId = "QQMusic.exe", State = PlaybackState.Playing,

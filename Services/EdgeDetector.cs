@@ -42,6 +42,7 @@ public sealed class EdgeDetector : IDisposable
     private bool _isNearEdge;
     private bool _isOverPanel;
     private bool _panelVisible;
+    private bool _preview;
     private bool _hoverPending;
     private bool _pinned;
     private bool _collapseNotified;
@@ -96,6 +97,7 @@ public sealed class EdgeDetector : IDisposable
 
     public void NotifyPreviewShown()
     {
+        _preview = true;
         _panelVisible = true;
         _hoverPending = true;
         _collapseNotified = false;
@@ -107,6 +109,7 @@ public sealed class EdgeDetector : IDisposable
 
     public void NotifyPanelExpanded()
     {
+        _preview = false;
         _panelVisible = true;
         _hoverPending = false;
         _collapseNotified = false;
@@ -115,18 +118,11 @@ public sealed class EdgeDetector : IDisposable
         StartDelayTimer();
     }
 
-    public void NotifyPreviewCollapsed()
-    {
-        _panelVisible = true;
-        _hoverPending = false;
-        _collapseNotified = false;
-        _hideNotified = false;
-        _lastInside = DateTime.UtcNow;
-        StartDelayTimer();
-    }
+    public void NotifyPreviewCollapsed() => NotifyPreviewShown();
 
     public void NotifyPanelHidden()
     {
+        _preview = false;
         _panelVisible = false;
         _hoverPending = false;
         _isOverPanel = false;
@@ -144,6 +140,7 @@ public sealed class EdgeDetector : IDisposable
         }
         else if (_panelVisible)
         {
+            _lastInside = DateTime.UtcNow;
             _collapseNotified = false;
             _hideNotified = false;
             StartDelayTimer();
@@ -152,7 +149,7 @@ public sealed class EdgeDetector : IDisposable
 
     private void StartDelayTimer()
     {
-        if (_delayTimer != null && !_delayTimer.IsEnabled)
+        if (!_pinned && _delayTimer != null && !_delayTimer.IsEnabled)
             _delayTimer.Start();
     }
 
@@ -256,6 +253,11 @@ public sealed class EdgeDetector : IDisposable
 
         if (near || over)
         {
+            if (_preview && !_hoverPending)
+            {
+                _hoverStarted = now;
+                _hoverPending = true;
+            }
             _lastInside = now;
             _collapseNotified = false;
             _hideNotified = false;
@@ -309,7 +311,7 @@ public sealed class EdgeDetector : IDisposable
         if (!near && !over)
         {
             var elapsed = (now - _lastInside).TotalMilliseconds;
-            if (elapsed >= HideDelayMs)
+            if (_preview && elapsed >= HideDelayMs)
             {
                 if (!_hideNotified)
                 {
@@ -317,7 +319,7 @@ public sealed class EdgeDetector : IDisposable
                     OnShouldFullyHide?.Invoke();
                 }
             }
-            else if (elapsed >= CollapseDelayMs)
+            else if (!_preview && elapsed >= CollapseDelayMs)
             {
                 if (!_collapseNotified)
                 {

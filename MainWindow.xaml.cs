@@ -27,7 +27,6 @@ public partial class MainWindow : Window
     private const int ExpandDurationMs = 320;
     private const int CollapseDurationMs = 220;
     private const int HideDurationMs = 180;
-    private const int ShowGraceMs = 850;
 
     private readonly MusicSourceManager _music;
     private readonly QQMusicHotkeyService _qqMusic;
@@ -46,7 +45,14 @@ public partial class MainWindow : Window
     private PanelState _state = PanelState.Hidden;
     private bool _isPinned;
     private bool _animating;
-    private DateTime _panelShownTime = DateTime.MinValue;
+    private bool _dialogOpen;
+    private long _songVersion;
+    private IReadOnlyList<LyricLine>? _localLyrics;
+    private IReadOnlyList<LyricLine> Lyrics => _localLyrics ?? _track.Lyrics;
+    private readonly DispatcherTimer _volumeTimer = new(DispatcherPriority.Background)
+    {
+        Interval = TimeSpan.FromSeconds(1)
+    };
 
     private readonly Stopwatch _animClock = new();
     private int _animFromX;
@@ -73,7 +79,7 @@ public partial class MainWindow : Window
     private DispatcherTimer? _toastTimer;
     private DispatcherTimer? _fullscreenTimer;
 
-    private static readonly Color DefaultAccent = Color.FromRgb(0xCD, 0xB1, 0xFF);
+    private static readonly Color DefaultAccent = Color.FromRgb(0xC4, 0xB0, 0xFF);
     private static readonly Geometry PlayGeometry = ParseFrozenGeometry("M8,5v14l11,-7z");
     private static readonly Geometry PauseGeometry = ParseFrozenGeometry("M6,19h4V5H6v14zm8,-14v14h4V5h-4z");
 
@@ -94,6 +100,10 @@ public partial class MainWindow : Window
 
         InitializeComponent();
 
+        _volumeTimer.Tick += (_, _) =>
+        {
+            if (!SliderVolume.IsMouseCaptureWithin) RefreshVolume();
+        };
         _music.TrackChanged += OnTrackChanged;
         _music.PositionChanged += UpdatePosition;
         _music.SourceStatusChanged += OnSourceStatusChanged;
@@ -144,7 +154,6 @@ public partial class MainWindow : Window
 
         _music.Start();
         _edge.Start();
-        RefreshVolume();
 
         if (_settings.StartPinned || _showOnStartup)
         {
@@ -159,6 +168,7 @@ public partial class MainWindow : Window
     {
         CancelAnimation();
         Interlocked.Increment(ref _artVersion);
+        _volumeTimer.Stop();
         _toastTimer?.Stop();
         _fullscreenTimer?.Stop();
         _music.Dispose();
@@ -229,6 +239,23 @@ public partial class MainWindow : Window
         SetWindowPos(_hwnd, IntPtr.Zero, x, top, 0, 0,
             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         UpdateEdgeLinePosition(x, work);
+        if (_state != PanelState.Hidden)
+        {
+            double width = Math.Abs(x - GetTargetX(PanelState.Hidden, work)) / _dpiX;
+            UpdatePanelLayers(width);
+        }
+    }
+
+    private void UpdatePanelLayers(double width)
+    {
+        // Tie the crossfade to actual window travel, including interrupted animations.
+        double reveal = _isPinned ? 1 : Math.Clamp((width - PreviewWidth - 1) / 98, 0, 1);
+        Rail.Visibility = reveal < 1 ? Visibility.Visible : Visibility.Hidden;
+        ContentPanel.Visibility = reveal > 0 ? Visibility.Visible : Visibility.Hidden;
+        Rail.Opacity = 1 - reveal;
+        ContentPanel.Opacity = reveal;
+        Rail.IsHitTestVisible = _state == PanelState.Preview;
+        ContentPanel.IsHitTestVisible = _state == PanelState.Expanded;
     }
 
     private void UpdateEdgeLinePosition(int windowX, RECT work)
@@ -242,19 +269,16 @@ public partial class MainWindow : Window
     {
         var work = GetWorkArea();
         Height = Math.Min(PanelHeight, work.Height / _dpiY);
-        SetPanelX(GetTargetX(state, work), work);
         _state = state;
+        SetPanelX(GetTargetX(state, work), work);
     }
 
     private void ApplyEdgeSideLayout()
     {
         bool left = _settings.EdgeSide == "Left";
 
-        Grid.SetColumn(Rail, left ? 1 : 0);
-        Grid.SetColumn(ContentPanel, left ? 0 : 1);
-
-        ColRail.Width = left ? new GridLength(1, GridUnitType.Star) : new GridLength(PreviewWidth);
-        ColContent.Width = left ? new GridLength(PreviewWidth) : new GridLength(1, GridUnitType.Star);
+        Rail.HorizontalAlignment = left ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        Rail.Width = PreviewWidth;
 
         var radius = left
             ? new CornerRadius(0, 16, 16, 0)
@@ -262,7 +286,7 @@ public partial class MainWindow : Window
 
         PanelBorder.CornerRadius = radius;
         Rail.CornerRadius = radius;
-        ToastHost.Margin = left ? new Thickness(0, 0, 56, 65) : new Thickness(56, 0, 0, 65);
+        CoverGlow.CornerRadius = radius;
         PanelBorder.BorderThickness = left
             ? new Thickness(0, 1, 1, 1)
             : new Thickness(1, 1, 0, 1);
@@ -284,7 +308,9 @@ public partial class MainWindow : Window
         _edge.CollapseDelayMs = _settings.CollapseDelayMs;
         _edge.HideDelayMs = _settings.HideDelayMs;
         _edge.EdgeSide = _settings.EdgeSide;
-        _edge.IsEnabled = true;
+        TxtLyricCurrent.FontSize = _settings.LyricFontSize;
+        TxtLyricCurrent.LineHeight = _settings.LyricFontSize + 8;
+        FitLyrics();
 
         _music.UpdateSettings(_settings);
         ApplyEdgeSideLayout();
@@ -385,7 +411,7 @@ public partial class MainWindow : Window
         if (_settings.DisableInFullscreen && EdgeDetector.IsForegroundFullScreen(_hwnd)) return;
 
         _state = PanelState.Preview;
-        _panelShownTime = DateTime.UtcNow;
+        UpdatePanelLayers(PreviewWidth);
         Opacity = 1;
         _music.IsPanelVisible = true;
         StartFullscreenWatch();
@@ -404,11 +430,13 @@ public partial class MainWindow : Window
     {
         if (_state == PanelState.Expanded && !_animating) return;
 
+        // Starting from the tray has no rail to transition from.
         _state = PanelState.Expanded;
-        _panelShownTime = DateTime.UtcNow;
+        if (_isPinned) UpdatePanelLayers(PanelWidth);
         Opacity = 1;
         _music.IsPanelVisible = true;
-        _edge.NotifyPanelExpanded();
+        RefreshVolume();
+        _volumeTimer.Start();
         StartFullscreenWatch();
 
         AnimateTo(PanelState.Expanded, ExpandDurationMs, () =>
@@ -426,6 +454,8 @@ public partial class MainWindow : Window
         if (_state != PanelState.Expanded || _animating) return;
 
         _state = PanelState.Preview;
+        SeekHint.Visibility = Visibility.Collapsed;
+        _volumeTimer.Stop();
         StopLyricTransition();
         AnimateTo(PanelState.Preview, CollapseDurationMs, () =>
         {
@@ -442,6 +472,9 @@ public partial class MainWindow : Window
         if (_state == PanelState.Hidden && !_animating) return;
 
         _state = PanelState.Hidden;
+        if (SliderSeek.IsMouseCaptured) SliderSeek.ReleaseMouseCapture();
+        SeekHint.Visibility = Visibility.Collapsed;
+        _volumeTimer.Stop();
         _music.IsPanelVisible = false;
         StopLyricTransition();
         AnimateTo(PanelState.Hidden, HideDurationMs, () =>
@@ -477,7 +510,7 @@ public partial class MainWindow : Window
 
     private void OnFullscreenTick(object? sender, EventArgs e)
     {
-        if (_state == PanelState.Hidden || _isPinned) return;
+        if (_state == PanelState.Hidden || _isPinned || _dialogOpen) return;
         if (EdgeDetector.IsForegroundFullScreen(_hwnd))
             HidePanel();
     }
@@ -515,7 +548,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        if ((DateTime.UtcNow - _panelShownTime).TotalMilliseconds < ShowGraceMs) return;
         if (_isPinned || _animating) return;
         if (_state == PanelState.Expanded)
             CollapseToPreview();
@@ -529,7 +561,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        if ((DateTime.UtcNow - _panelShownTime).TotalMilliseconds < ShowGraceMs) return;
         if (_isPinned || _animating) return;
         if (_state == PanelState.Preview)
             HidePanel();
@@ -553,12 +584,17 @@ public partial class MainWindow : Window
 
         if (songChanged)
         {
+            SeekHint.Visibility = Visibility.Collapsed;
+            ++_songVersion;
+            _localLyrics = null;
             _isSeeking = _seekPending = false;
+            if (SliderSeek.IsMouseCaptured) SliderSeek.ReleaseMouseCapture();
             ++_seekVersion;
             _activeLyricLine = null;
             StopLyricTransition();
-            TrackHeader.Visibility = track.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-            TxtSource.Text = track.IsEmpty ? "待机" : track.SourceName;
+            Standby.Visibility = track.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+            TrackHeader.Visibility = Timeline.Visibility = Transport.Visibility = LyricBlock.Visibility =
+                track.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
             TxtSongTitle.Text = track.IsEmpty ? "未在播放" : track.Title;
             TxtSongTitle.ToolTip = track.IsEmpty ? null : track.Title;
             TxtArtist.Text = track.IsEmpty ? "MusicEdgeX" : BuildSubtitle(track);
@@ -567,24 +603,27 @@ public partial class MainWindow : Window
                 ? Visibility.Visible : Visibility.Collapsed;
             BtnOpenPlayer.ToolTip = $"打开{track.SourceName}";
             BtnLike.IsEnabled = !track.IsEmpty && track.IsQQMusic;
+            BtnLike.ToolTip = BtnLike.IsEnabled ? "收藏到 QQ 音乐" : "收藏仅适用于 QQ 音乐";
         }
 
         if (songChanged || previous.State != track.State || previous.Controls != track.Controls)
             UpdatePlaybackControls();
         if (songChanged || previous.Duration != track.Duration || previous.Controls != track.Controls)
         {
+            SeekHint.Visibility = Visibility.Collapsed;
             SliderSeek.Maximum = Math.Max(1, track.Duration.TotalSeconds);
             SliderSeek.IsEnabled = track.Duration > TimeSpan.Zero && track.CanControl(PlaybackControls.Seek);
+            BtnLyricPrev.IsEnabled = BtnLyricNext.IsEnabled = SliderSeek.IsEnabled;
             TxtTotal.Text = track.Duration > TimeSpan.Zero ? FormatTime(track.Duration) : "--:--";
         }
 
-        if (previous.IsShuffleActive != track.IsShuffleActive)
+        if (previous.IsShuffleActive != track.IsShuffleActive || previous.Controls != track.Controls)
             SetShuffleVisual();
 
         if (songChanged || lyricsChanged)
         {
             _activeLyricIndex = int.MinValue;
-            if (track.Lyrics.Count == 0)
+            if (Lyrics.Count == 0)
                 ShowLyricFallback();
         }
 
@@ -600,14 +639,26 @@ public partial class MainWindow : Window
 
     private void UpdateBridgeStatus()
     {
-        string text = _music.Connection switch
+        BtnClear.Visibility = _localLyrics == null ? Visibility.Collapsed : Visibility.Visible;
+        BtnImport.Content = _localLyrics == null ? "导入 LRC" : "替换 LRC";
+        if (Lyrics.Count == 0)
         {
-            PlayerCapConnection.Connected when _track.IsEmpty => "歌词桥接已连接",
-            PlayerCapConnection.Connected when _track.LyricSource.Length == 0 => "歌词桥接已连接 · 等待匹配曲目",
-            PlayerCapConnection.Connected when _track.Lyrics.Count == 0 => "歌词桥接已连接 · 暂无歌词",
-            PlayerCapConnection.Connected => "歌词桥接已连接",
+            BtnImport.ClearValue(BackgroundProperty);
+            BtnImport.ClearValue(ForegroundProperty);
+        }
+        else
+        {
+            BtnImport.Background = Brushes.Transparent;
+            BtnImport.SetResourceReference(ForegroundProperty, "TextMuted");
+        }
+        string text = _localLyrics != null ? $"本地歌词 · {Lyrics.Count} 句" : _music.Connection switch
+        {
+            PlayerCapConnection.Connected when _track.IsEmpty => "PlayerCap 已连接",
+            PlayerCapConnection.Connected when _track.LyricSource.Length == 0 => "等待匹配曲目",
+            PlayerCapConnection.Connected when _track.Lyrics.Count == 0 => "PlayerCap 暂无歌词",
+            PlayerCapConnection.Connected => "PlayerCap 已连接",
             PlayerCapConnection.Probing or PlayerCapConnection.Connecting => "正在连接歌词桥接",
-            PlayerCapConnection.Unreachable or PlayerCapConnection.Disconnected => "歌词桥接未连接 · 将自动重试",
+            PlayerCapConnection.Unreachable or PlayerCapConnection.Disconnected => "桥接未连接，自动重试中",
             _ => _settings.UsePlayerCap ? "等待歌词桥接连接" : "歌词桥接已关闭"
         };
 
@@ -621,16 +672,14 @@ public partial class MainWindow : Window
     {
         _activeLyricLine = null;
         StopLyricTransition();
-        var title = _track.IsEmpty ? "等一首歌" : "暂无歌词";
-        var hint = _track.IsEmpty ? "请在 QQ 音乐、网易云音乐等客户端开始播放。" : "";
-        SetLyricTexts("", title, hint, "");
+        SetLyricTexts("", "暂无同步歌词", "导入 LRC 文件，跟随进度看歌词。", "");
         LyricAccent.Opacity = 0.65;
         UpdateRailLyric(_track.IsEmpty ? "待机" : _track.Title, highlight: false);
     }
 
     private void UpdateLyricForPosition(TimeSpan position)
     {
-        var lyrics = _track.Lyrics;
+        var lyrics = Lyrics;
         if (lyrics.Count == 0) return;
 
         int index = LyricTiming.FindLine(lyrics, position, _settings.LyricOffsetMs);
@@ -684,16 +733,37 @@ public partial class MainWindow : Window
         ((TranslateTransform)TxtLyricCurrent.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
     }
 
+    private void LyricBlock_SizeChanged(object sender, SizeChangedEventArgs e) => FitLyrics();
+
+    private void FitLyrics()
+    {
+        // Keep the current line and source controls visible on short work areas.
+        double space = LyricBlock.ActualHeight - 34;
+        double lineHeight = TxtLyricCurrent.LineHeight;
+        bool compact = space < lineHeight + 56 + 39;
+        TxtLyricTranslation.MaxHeight = compact ? 17 : 34;
+        if (TxtLyricTranslation.Visibility == Visibility.Visible)
+            space -= TxtLyricTranslation.MaxHeight + 5;
+        bool showNext = TxtLyricNext.Text.Length > 0 && space >= lineHeight + 28;
+        if (showNext) space -= 28;
+        bool showPrevious = TxtLyricPrev.Text.Length > 0 && space >= lineHeight + 28;
+        if (showPrevious) space -= 28;
+        BtnLyricNext.Visibility = showNext ? Visibility.Visible : Visibility.Collapsed;
+        BtnLyricPrev.Visibility = showPrevious ? Visibility.Visible : Visibility.Collapsed;
+        TxtLyricCurrent.MaxHeight = Math.Clamp((int)(space / lineHeight), 1, 3) * lineHeight;
+    }
+
     private void SetLyricTexts(string previous, string current, string translation, string next)
     {
         TxtLyricPrev.Text = previous;
-        TxtLyricPrev.Visibility = previous.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         TxtLyricCurrent.Text = current;
         TxtLyricCurrent.ToolTip = current;
         TxtLyricTranslation.Text = translation;
-        TxtLyricTranslation.Visibility = translation.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        TxtLyricTranslation.ToolTip = translation;
+        bool showTranslation = translation.Length > 0 && (_settings.ShowTranslation || Lyrics.Count == 0);
+        TxtLyricTranslation.Visibility = showTranslation ? Visibility.Visible : Visibility.Collapsed;
         TxtLyricNext.Text = next;
-        TxtLyricNext.Visibility = next.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        FitLyrics();
     }
 
     private void UpdateRailLyric(string text, bool highlight)
@@ -704,7 +774,8 @@ public partial class MainWindow : Window
         _lastRailHighlight = highlight;
 
         bool vertical = ContainsCjk(text);
-        TxtRailLyric.Width = vertical ? double.NaN : 152;
+        double room = Math.Clamp(Height - 154, 44, 300);
+        TxtRailLyric.Width = vertical ? double.NaN : room;
         TxtRailLyric.LayoutTransform = vertical
             ? Transform.Identity
             : new RotateTransform(_settings.EdgeSide == "Left" ? 90 : -90);
@@ -721,14 +792,15 @@ public partial class MainWindow : Window
         }
 
         var characters = StringInfo.GetTextElementEnumerator(text);
-        var visible = new List<string>(8);
+        int capacity = (int)(room / TxtRailLyric.LineHeight);
+        var visible = new List<string>(capacity);
         while (characters.MoveNext())
         {
             var character = characters.GetTextElement();
             if (string.IsNullOrWhiteSpace(character)) continue;
-            if (visible.Count == 7)
+            if (visible.Count == capacity)
             {
-                visible.Add("…");
+                visible[^1] = "…";
                 break;
             }
             visible.Add(character);
@@ -763,7 +835,7 @@ public partial class MainWindow : Window
         BtnPrevious.IsEnabled = _track.CanControl(PlaybackControls.Previous);
         BtnNext.IsEnabled = _track.CanControl(PlaybackControls.Next);
         BtnShuffle.IsEnabled = _track.CanControl(PlaybackControls.Shuffle);
-        TxtSource.Text = _track.IsEmpty ? "待机" :
+        TxtSource.Text = _track.IsEmpty ? "MusicEdgeX" :
             _track.State == PlaybackState.Paused ? $"{_track.SourceName} · 已暂停" : _track.SourceName;
         UpdateRailPlayingDot();
     }
@@ -789,7 +861,7 @@ public partial class MainWindow : Window
     private void SetShuffleVisual()
     {
         BtnShuffle.Foreground = (Brush)FindResource(_track.IsShuffleActive ? "AccentBrush" : "TextSecondary");
-        BtnShuffle.ToolTip = _track.IsShuffleActive ? "随机播放：开" : "随机播放：关";
+        BtnShuffle.ToolTip = !BtnShuffle.IsEnabled ? "当前播放器不支持随机播放控制" : _track.IsShuffleActive ? "随机播放：开" : "随机播放：关";
     }
 
     private async void UpdateArtwork(byte[]? bytes, bool songChanged)
@@ -1026,6 +1098,12 @@ public partial class MainWindow : Window
         timer.Start();
     }
 
+    private void LaunchPlayer_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Content: string player } && !QQMusicHotkeyService.OpenPlayer(player))
+            ShowToast($"未能打开 {player}，请检查是否已安装");
+    }
+
     private void BtnPlaylist_Click(object sender, RoutedEventArgs e)
     {
         if (!QQMusicHotkeyService.OpenPlayer(_track.SourceName))
@@ -1045,27 +1123,121 @@ public partial class MainWindow : Window
         ShowToast(muted ? "已静音" : "已取消静音");
     }
 
+    private async void LyricJump_Click(object sender, RoutedEventArgs e)
+    {
+        if (_seekPending || _isSeeking || !SliderSeek.IsEnabled) return;
+        int index = _activeLyricIndex + (sender == BtnLyricPrev ? -1 : 1);
+        if (index < 0 || index >= Lyrics.Count) return;
+        _isSeeking = true;
+        StopLyricTransition();
+        SliderSeek.Value = LyricTiming.SeekTarget(Lyrics[index], _settings.LyricOffsetMs, _track.Duration).TotalSeconds;
+        await CommitSeekAsync();
+    }
+
+    private async void ImportLrc_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dialogOpen || _track.IsEmpty) return;
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"为《{_track.Title}》导入歌词",
+            Filter = "LRC 歌词文件 (*.lrc)|*.lrc",
+            CheckFileExists = true
+        };
+        long version = _songVersion;
+        SetDialogOpen(true);
+        try
+        {
+            if (dialog.ShowDialog(this) != true) return;
+            string file = dialog.FileName;
+            var lines = await Task.Run(() => LrcReader.Read(file));
+            if (version != _songVersion)
+            {
+                ShowToast("歌曲已切换，请重新选择歌词");
+                return;
+            }
+            SetLocalLyrics(lines);
+            ShowToast("已导入歌词，切歌后自动移除");
+        }
+        catch (InvalidDataException ex) { ShowToast(ex.Message); }
+        catch (System.Text.DecoderFallbackException) { ShowToast("请将歌词保存为 UTF-8 编码"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowToast("无法读取歌词，请检查文件权限");
+        }
+        finally { SetDialogOpen(false); }
+    }
+
+    private void ClearLrc_Click(object sender, RoutedEventArgs e) => SetLocalLyrics(null);
+
+    private void SetLocalLyrics(IReadOnlyList<LyricLine>? lines)
+    {
+        _localLyrics = lines;
+        _activeLyricIndex = int.MinValue;
+        if (Lyrics.Count == 0) ShowLyricFallback();
+        else UpdateLyricForPosition(_music.CurrentPosition);
+        UpdateBridgeStatus();
+    }
+
+    private void SetDialogOpen(bool open)
+    {
+        _dialogOpen = open;
+        _edge.IsEnabled = !open;
+        _edge.SetPinned(open || _isPinned);
+    }
+
+    private double? SeekValueAtPointer(MouseEventArgs e)
+    {
+        if (SliderSeek.Template.FindName("PART_Track", SliderSeek) is not System.Windows.Controls.Primitives.Track track)
+            return null;
+        double seconds = track.ValueFromPoint(e.GetPosition(track));
+        return double.IsFinite(seconds) ? Math.Clamp(seconds, 0, SliderSeek.Maximum) : null;
+    }
+
+    private void SliderSeek_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_seekPending || !SliderSeek.IsEnabled || SeekValueAtPointer(e) is not double seconds) return;
+        if (_isSeeking) SliderSeek.Value = seconds;
+        else ShowSeekHint(TimeSpan.FromSeconds(seconds));
+    }
+
+    private void ShowSeekHint(TimeSpan time)
+    {
+        int index = LyricTiming.FindLine(Lyrics, time, _settings.LyricOffsetMs);
+        TxtSeekTime.Text = FormatTime(time);
+        TxtSeekLine.Text = index >= 0 ? $"   {Lyrics[index].Text}" : "";
+        SeekHint.Visibility = Visibility.Visible;
+    }
+
     private void SliderSeek_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_seekPending) e.Handled = true;
-        else
-        {
-            _isSeeking = true;
-            StopLyricTransition();
-        }
+        e.Handled = true;
+        SeekHint.Visibility = Visibility.Collapsed;
+        if (_seekPending || SeekValueAtPointer(e) is not double seconds || !SliderSeek.CaptureMouse()) return;
+        _edge.SetPinned(true);
+        _isSeeking = true;
+        StopLyricTransition();
+        SliderSeek.Value = seconds;
     }
 
-    private async void SliderSeek_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
-        await CommitSeekAsync();
-
-    private async void SliderSeek_LostMouseCapture(object sender, MouseEventArgs e) =>
-        await CommitSeekAsync();
-
-    private async void SliderSeek_MouseLeave(object sender, MouseEventArgs e)
+    private async void SliderSeek_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (!SliderSeek.IsMouseCaptureWithin)
-            await CommitSeekAsync();
+        if (!_isSeeking || !SliderSeek.IsMouseCaptured) return;
+        e.Handled = true;
+        if (SeekValueAtPointer(e) is double seconds) SliderSeek.Value = seconds;
+        await CommitSeekAsync();
     }
+
+    private void SliderSeek_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        _edge.SetPinned(_dialogOpen || _isPinned);
+        if (!_isSeeking) return;
+        // A lost capture (e.g. Alt+Tab) cancels a drag without changing playback.
+        _isSeeking = false;
+        UpdatePosition(_music.CurrentPosition);
+    }
+
+    private void SliderSeek_MouseLeave(object sender, MouseEventArgs e) =>
+        SeekHint.Visibility = Visibility.Collapsed;
 
     private async void SliderSeek_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -1081,7 +1253,7 @@ public partial class MainWindow : Window
         };
         if (offset == null) return;
         e.Handled = true;
-        if (_seekPending) return;
+        if (_seekPending || _isSeeking) return;
 
         _isSeeking = true;
         SliderSeek.Value = Math.Clamp(SliderSeek.Value + offset.Value, 0, SliderSeek.Maximum);
@@ -1093,6 +1265,7 @@ public partial class MainWindow : Window
         if (!_isSeeking) return;
         _isSeeking = false;
         _seekPending = true;
+        if (SliderSeek.IsMouseCaptured) SliderSeek.ReleaseMouseCapture();
 
         long version = ++_seekVersion;
         bool success = await _music.SeekAsync(TimeSpan.FromSeconds(SliderSeek.Value));
@@ -1119,14 +1292,16 @@ public partial class MainWindow : Window
         int value = (int)Math.Round(e.NewValue);
         TxtVolume.Text = $"{value}%";
 
-        if (_volume.TrySetVolume(value))
+        if (!_volume.TrySetVolume(value))
         {
-            if (_isMuted && value > 0)
-            {
-                _volume.TryToggleMute(out bool muted);
-                _isMuted = muted;
-                UpdateVolumeVisual();
-            }
+            RefreshVolume();
+            ShowToast("无法调节系统音量");
+            return;
+        }
+        if (_isMuted && value > 0 && _volume.TrySetMute(false))
+        {
+            _isMuted = false;
+            UpdateVolumeVisual();
         }
     }
 
@@ -1138,12 +1313,15 @@ public partial class MainWindow : Window
 
     private void RefreshVolume()
     {
-        if (!_volume.TryGetVolume(out int percent, out bool muted))
+        bool available = _volume.TryGetVolume(out int percent, out bool muted, refreshDevice: true);
+        BtnMute.IsEnabled = SliderVolume.IsEnabled = available;
+        if (!available)
         {
             TxtVolume.Text = "--";
             return;
         }
 
+        if (_isMuted == muted && SliderVolume.Value == percent && TxtVolume.Text == $"{percent}%") return;
         _suppressVolume = true;
         SliderVolume.Value = percent;
         _suppressVolume = false;
@@ -1168,7 +1346,7 @@ public partial class MainWindow : Window
     private void BtnPin_Click(object sender, RoutedEventArgs e)
     {
         _isPinned = !_isPinned;
-        _edge.SetPinned(_isPinned);
+        _edge.SetPinned(_isPinned || SliderSeek.IsMouseCaptured);
         UpdatePinVisual();
         ShowToast(_isPinned ? "面板已固定" : "面板将自动隐藏");
 
@@ -1205,13 +1383,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new SettingsWindow(_settings.Clone())
+        if (_dialogOpen) return;
+        var dialog = new SettingsWindow(_settings)
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
             Topmost = true
         };
 
-        if (dialog.ShowDialog() != true || dialog.ResultSettings == null) return;
+        SetDialogOpen(true);
+        try
+        {
+            if (dialog.ShowDialog() != true || dialog.ResultSettings == null) return;
+        }
+        finally { SetDialogOpen(false); }
 
         _settings = dialog.ResultSettings;
         SettingsService.Save(_settings);

@@ -10,8 +10,9 @@ public sealed class SystemVolumeService : IDisposable
     private IMMDeviceEnumerator? _enumerator;
     private IAudioEndpointVolume? _endpoint;
 
-    public bool TryGetVolume(out int percent, out bool muted)
+    public bool TryGetVolume(out int percent, out bool muted, bool refreshDevice = false)
     {
+        if (refreshDevice) ResetEndpoint();
         percent = 0;
         muted = false;
 
@@ -41,7 +42,23 @@ public sealed class SystemVolumeService : IDisposable
             if (endpoint == null) return false;
 
             float level = Math.Clamp(percent, 0, 100) / 100f;
-            endpoint.SetMasterVolumeLevelScalar(level, Guid.Empty);
+            endpoint.SetMasterVolumeLevelScalar(level, IntPtr.Zero);
+            return true;
+        }
+        catch
+        {
+            ResetEndpoint();
+            return false;
+        }
+    }
+
+    public bool TrySetMute(bool muted)
+    {
+        try
+        {
+            var endpoint = GetEndpoint();
+            if (endpoint == null) return false;
+            endpoint.SetMute(muted, IntPtr.Zero);
             return true;
         }
         catch
@@ -62,8 +79,7 @@ public sealed class SystemVolumeService : IDisposable
 
             endpoint.GetMute(out bool current);
             muted = !current;
-            endpoint.SetMute(muted, Guid.Empty);
-            return true;
+            return TrySetMute(muted);
         }
         catch
         {
@@ -79,9 +95,12 @@ public sealed class SystemVolumeService : IDisposable
         _enumerator ??= (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
         _enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Multimedia, out IMMDevice device);
         var iid = typeof(IAudioEndpointVolume).GUID;
-        device.Activate(ref iid, ClsCtx.All, IntPtr.Zero, out object endpoint);
-        _endpoint = (IAudioEndpointVolume)endpoint;
-        Marshal.ReleaseComObject(device);
+        try
+        {
+            device.Activate(ref iid, ClsCtx.All, IntPtr.Zero, out object endpoint);
+            _endpoint = (IAudioEndpointVolume)endpoint;
+        }
+        finally { Marshal.ReleaseComObject(device); }
         return _endpoint;
     }
 
@@ -130,11 +149,11 @@ public sealed class SystemVolumeService : IDisposable
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        int EnumAudioEndpoints(EDataFlow dataFlow, int stateMask, out IntPtr devices);
-        int GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role, out IMMDevice device);
-        int GetDevice(string id, out IMMDevice device);
-        int RegisterEndpointNotificationCallback(IntPtr callback);
-        int UnregisterEndpointNotificationCallback(IntPtr callback);
+        void EnumAudioEndpoints(EDataFlow dataFlow, int stateMask, out IntPtr devices);
+        void GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role, out IMMDevice device);
+        void GetDevice(string id, out IMMDevice device);
+        void RegisterEndpointNotificationCallback(IntPtr callback);
+        void UnregisterEndpointNotificationCallback(IntPtr callback);
     }
 
     [ComImport]
@@ -142,11 +161,11 @@ public sealed class SystemVolumeService : IDisposable
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDevice
     {
-        int Activate(ref Guid iid, ClsCtx clsCtx, IntPtr activationParams,
+        void Activate(ref Guid iid, ClsCtx clsCtx, IntPtr activationParams,
             [MarshalAs(UnmanagedType.IUnknown)] out object interfacePointer);
-        int OpenPropertyStore(int access, out IntPtr properties);
-        int GetId(out IntPtr id);
-        int GetState(out int state);
+        void OpenPropertyStore(int access, out IntPtr properties);
+        void GetId(out IntPtr id);
+        void GetState(out int state);
     }
 
     [ComImport]
@@ -154,23 +173,23 @@ public sealed class SystemVolumeService : IDisposable
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioEndpointVolume
     {
-        int RegisterControlChangeNotify(IntPtr notify);
-        int UnregisterControlChangeNotify(IntPtr notify);
-        int GetChannelCount(out uint count);
-        int SetMasterVolumeLevel(float levelDb, Guid eventContext);
-        int SetMasterVolumeLevelScalar(float level, Guid eventContext);
-        int GetMasterVolumeLevel(out float levelDb);
-        int GetMasterVolumeLevelScalar(out float level);
-        int SetChannelVolumeLevel(uint channel, float levelDb, Guid eventContext);
-        int SetChannelVolumeLevelScalar(uint channel, float level, Guid eventContext);
-        int GetChannelVolumeLevel(uint channel, out float levelDb);
-        int GetChannelVolumeLevelScalar(uint channel, out float level);
-        int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, Guid eventContext);
-        int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
-        int GetVolumeStepInfo(out uint step, out uint stepCount);
-        int VolumeStepUp(Guid eventContext);
-        int VolumeStepDown(Guid eventContext);
-        int QueryHardwareSupport(out uint hardwareSupportMask);
-        int GetVolumeRange(out float minDb, out float maxDb, out float incrementDb);
+        void RegisterControlChangeNotify(IntPtr notify);
+        void UnregisterControlChangeNotify(IntPtr notify);
+        void GetChannelCount(out uint count);
+        void SetMasterVolumeLevel(float levelDb, IntPtr eventContext);
+        void SetMasterVolumeLevelScalar(float level, IntPtr eventContext);
+        void GetMasterVolumeLevel(out float levelDb);
+        void GetMasterVolumeLevelScalar(out float level);
+        void SetChannelVolumeLevel(uint channel, float levelDb, IntPtr eventContext);
+        void SetChannelVolumeLevelScalar(uint channel, float level, IntPtr eventContext);
+        void GetChannelVolumeLevel(uint channel, out float levelDb);
+        void GetChannelVolumeLevelScalar(uint channel, out float level);
+        void SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, IntPtr eventContext);
+        void GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+        void GetVolumeStepInfo(out uint step, out uint stepCount);
+        void VolumeStepUp(IntPtr eventContext);
+        void VolumeStepDown(IntPtr eventContext);
+        void QueryHardwareSupport(out uint hardwareSupportMask);
+        void GetVolumeRange(out float minDb, out float maxDb, out float incrementDb);
     }
 }

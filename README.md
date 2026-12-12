@@ -54,6 +54,16 @@ MusicEdgeX 识别 QQ 音乐、网易云音乐、Spotify、Apple Music、酷狗�
 鼠标靠近屏幕边缘 → 56 DIP 歌词轨 → 悬停 0.3 秒 → 372 DIP 歌词面板
 ```
 
+### 本地开发版
+
+以下功能可从源码构建体验，已发布的 v2.1.0 下载包不包含这些改动。
+
+- **边缘与展开** — 收起时保留窄轨歌词与播放按钮，展开时使用整块面板显示封面和歌词。悬停在可跳转的进度条上预览时间和歌词，从任意位置按下拖动，松开后跳转。
+- **待机启动** — 在黑胶唱片下方打开 QQ 音乐、网易云音乐或 Spotify，需要本机已安装相应客户端。
+- **本地歌词** — 播放时点「导入 LRC」，选择带时间戳的 UTF-8 歌词文件（最多 1 MB）。支持多个时间戳、同时间戳的双语行和 `[offset:毫秒]`。本地歌词只保留在内存中，优先于 PlayerCap。点「×」恢复桥接歌词，切歌或进入待机也会清除。
+- **按句跳转** — 播放器允许跳转时，点击上一句或下一句定位到对应时间。文件和设置中的偏移会叠加。
+- **个性化** — 「设置 → 歌词显示」可预览 18–30 号主歌词、切换译文和调节同步偏移。屏幕边缘页可分别设置面板收起延迟和收起后的歌词轨停留时间。
+
 ### 视觉语言
 
 - **歌词舞台** — 墨紫底上的大字显示当前歌词，译文和前后句提供上下文。播放时换句有一道封面色柔光，开启 Windows 的减少动画设置后静态切换。
@@ -97,7 +107,7 @@ dotnet build -c Release
 
 **Q: 专辑封面不显示？** — 确保播放器正在播放，且 SMTC 能读取封面（QQ 音乐 / Spotify / 网易云均可）。如果使用 PlayerCap，封面会由桥接事件补齐。
 
-**Q: 没有歌词 / 歌词不滚动？** — 边缘歌词需要 PlayerCap 本地桥接。启动 PlayerCap 后，在设置里保持“连接 PlayerCap 歌词桥接”开启，默认地址 `127.0.0.1:8765`。确认桥接和面板选中同一首歌，可在面板底部查看连接状态。
+**Q: 没有歌词 / 歌词不滚动？** — 自动获取歌词需要 PlayerCap 本地桥接，开发版也可手动导入 LRC。启动 PlayerCap 后，在设置里保持“连接 PlayerCap 歌词桥接”开启，默认地址 `127.0.0.1:8765`。确认桥接和面板选中同一首歌，可在面板底部查看连接状态。
 
 **Q: 进度拖动无效？** — 部分播放器不实现 SMTC 的 `TryChangePlaybackPosition`。面板会根据当前播放器上报的能力启用拖动。
 
@@ -142,6 +152,16 @@ MusicEdgeX recognizes app IDs for QQ Music, NetEase Cloud Music, Spotify, Apple 
 Mouse near screen edge → 56 DIP lyric rail → hover 0.3 s → 372 DIP lyric panel
 ```
 
+### Development build
+
+These changes are available when building from source and are not included in the published v2.1.0 download.
+
+- **Panel modes** — The narrow rail keeps lyrics and quick playback controls. The expanded view uses the full width for artwork and lyrics. Hover over a seekable timeline for a timestamp and lyric preview, or drag from anywhere on the track and release to seek.
+- **Standby** — Open an installed QQ Music, NetEase Cloud Music or Spotify client from the turntable screen.
+- **Local lyrics** — Import a timed UTF-8 LRC file up to 1 MB. Multiple timestamps, bilingual lines sharing a timestamp and `[offset:ms]` are supported. Imported lyrics override PlayerCap in memory until cleared with ×, a track change or standby.
+- **Lyric navigation** — Click the previous or next line to seek when the player allows it. File and app timing offsets are combined.
+- **Preferences** — Preview font sizes from 18 to 30, toggle translations, adjust timing and set independent collapse and rail delays.
+
 ### Visual language
 
 - **Lyric stage** — the current line leads on a deep plum surface, with the translation and adjacent lines nearby. A brief cover-colored light sweep follows line changes and respects Windows' animation setting.
@@ -184,7 +204,7 @@ dotnet build -c Release
 
 **Q: No album art?** — Ensure a track is playing and SMTC can read its thumbnail (works with QQ Music, Spotify, NetEase). With PlayerCap enabled, artwork is filled in from the bridge.
 
-**Q: No lyrics / lyrics don't move?** — Edge lyrics require the PlayerCap local bridge. Keep the PlayerCap bridge enabled in Settings. The default endpoint is `127.0.0.1:8765`. Check that the bridge and panel show the same song.
+**Q: No lyrics / lyrics don't move?** — Automatic lyrics require the PlayerCap local bridge. Development builds can also load local LRC files. Keep the PlayerCap bridge enabled in Settings. The default endpoint is `127.0.0.1:8765`. Check that the bridge and panel show the same song.
 
 **Q: Seeking does nothing?** — Some players do not implement SMTC `TryChangePlaybackPosition`. The timeline accepts input when the player reports seek support.
 
@@ -228,6 +248,7 @@ MusicEdgeX/
 │   ├── EdgeDetector.cs        # Mouse hook + hover timing
 │   ├── SMTCMusicService.cs    # SMTC track info + transport
 │   ├── PlayerCapService.cs    # Local PlayerCap WS bridge
+│   ├── LrcReader.cs           # Local timestamped lyrics
 │   ├── MusicSourceManager.cs  # SMTC / PlayerCap merge + position clock
 │   ├── SystemVolumeService.cs # Core Audio master volume
 │   ├── MusicPlayers.cs        # Recognized music client identities
