@@ -44,7 +44,7 @@ public sealed class EdgeDetector : IDisposable
     private bool _panelVisible;
     private bool _preview;
     private bool _hoverPending;
-    private bool _pinned;
+    private volatile bool _pinned;
     private bool _collapseNotified;
     private bool _hideNotified;
     private DateTime _hoverStarted = DateTime.MinValue;
@@ -185,7 +185,9 @@ public sealed class EdgeDetector : IDisposable
                 _lastPoint = data.pt;
             }
 
-            if (Interlocked.Exchange(ref _evaluatePending, 1) == 0)
+            // Keep the last point for unpinning but avoid posting work for every
+            // mouse move while pinned, dragging a slider or using a dialog.
+            if (!_pinned && Interlocked.Exchange(ref _evaluatePending, 1) == 0)
             {
                 var dispatcher = _dispatcher;
                 dispatcher?.BeginInvoke(DispatcherPriority.Input, new Action(() =>
@@ -194,8 +196,8 @@ public sealed class EdgeDetector : IDisposable
                     lock (_pointGate)
                     {
                         point = _lastPoint;
+                        Volatile.Write(ref _evaluatePending, 0);
                     }
-                    Volatile.Write(ref _evaluatePending, 0);
                     Evaluate(point);
                 }));
             }

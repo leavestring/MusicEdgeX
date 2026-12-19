@@ -9,16 +9,16 @@ public sealed class SystemVolumeService : IDisposable
 {
     private IMMDeviceEnumerator? _enumerator;
     private IAudioEndpointVolume? _endpoint;
+    private string? _endpointId;
 
     public bool TryGetVolume(out int percent, out bool muted, bool refreshDevice = false)
     {
-        if (refreshDevice) ResetEndpoint();
         percent = 0;
         muted = false;
 
         try
         {
-            var endpoint = GetEndpoint();
+            var endpoint = GetEndpoint(refreshDevice);
             if (endpoint == null) return false;
 
             endpoint.GetMasterVolumeLevelScalar(out float level);
@@ -88,17 +88,23 @@ public sealed class SystemVolumeService : IDisposable
         }
     }
 
-    private IAudioEndpointVolume? GetEndpoint()
+    private IAudioEndpointVolume? GetEndpoint(bool refreshDevice = false)
     {
-        if (_endpoint != null) return _endpoint;
+        if (_endpoint != null && !refreshDevice) return _endpoint;
 
         _enumerator ??= (IMMDeviceEnumerator)new MMDeviceEnumeratorComObject();
         _enumerator.GetDefaultAudioEndpoint(EDataFlow.Render, ERole.Multimedia, out IMMDevice device);
         var iid = typeof(IAudioEndpointVolume).GUID;
         try
         {
+            // Recheck the default output without reactivating the same COM
+            // volume interface on every one-second refresh.
+            device.GetId(out string id);
+            if (_endpoint != null && id == _endpointId) return _endpoint;
+            ResetEndpoint();
             device.Activate(ref iid, ClsCtx.All, IntPtr.Zero, out object endpoint);
             _endpoint = (IAudioEndpointVolume)endpoint;
+            _endpointId = id;
         }
         finally { Marshal.ReleaseComObject(device); }
         return _endpoint;
@@ -106,6 +112,7 @@ public sealed class SystemVolumeService : IDisposable
 
     private void ResetEndpoint()
     {
+        _endpointId = null;
         if (_endpoint != null)
         {
             try { Marshal.ReleaseComObject(_endpoint); } catch { }
@@ -164,7 +171,7 @@ public sealed class SystemVolumeService : IDisposable
         void Activate(ref Guid iid, ClsCtx clsCtx, IntPtr activationParams,
             [MarshalAs(UnmanagedType.IUnknown)] out object interfacePointer);
         void OpenPropertyStore(int access, out IntPtr properties);
-        void GetId(out IntPtr id);
+        void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
         void GetState(out int state);
     }
 

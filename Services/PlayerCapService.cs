@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.WebSockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MusicEdge.Models;
@@ -153,10 +155,18 @@ public sealed class PlayerCapService : IDisposable
             if (packet.MessageType != WebSocketMessageType.Text) continue;
             if (frame.Length + packet.Count > MaxFrameBytes) return;
 
+            if (packet.EndOfMessage && frame.Length == 0)
+            {
+                HandleMessage(buffer.AsMemory(0, packet.Count), token);
+                continue;
+            }
+
             frame.Write(buffer, 0, packet.Count);
             if (!packet.EndOfMessage) continue;
             HandleMessage(frame.GetBuffer().AsMemory(0, (int)frame.Length), token);
             frame.SetLength(0);
+            // A large inline cover should not reserve megabytes until disconnect.
+            if (frame.Capacity > 256 * 1024) frame.Capacity = 0;
         }
     }
 
@@ -172,6 +182,12 @@ public sealed class PlayerCapService : IDisposable
             string? player = root.TryGetProperty("player", out var playerElement)
                 ? playerElement.GetString() : null;
             var data = root.TryGetProperty("data", out var dataElement) ? dataElement : default;
+
+            // ReceiveLoopAsync processes messages in order. Prepare large payloads
+            // outside the lock shared with the UI position and snapshot readers.
+            var song = type == "song_info_update" ? Read<SongInfoData>(data) : null;
+            var coverKey = GetCoverKey(song);
+            var lyrics = type == "all_lyrics" ? PrepareLyrics(Read<AllLyricsData>(data)) : null;
 
             bool changed;
             lock (_gate)
@@ -203,8 +219,8 @@ public sealed class PlayerCapService : IDisposable
                     changed = type switch
                     {
                         "status_update" => HandleStatus(Read<StatusData>(data)),
-                        "song_info_update" => HandleSongInfo(Read<SongInfoData>(data), token),
-                        "all_lyrics" => HandleAllLyrics(Read<AllLyricsData>(data)),
+                        "song_info_update" => HandleSongInfo(song, coverKey, token),
+                        "all_lyrics" => ApplyLyrics(lyrics),
                         "lyric_update" => HandleLyricUpdate(Read<LyricUpdateData>(data)),
                         "playback_pause" or "playback_resume" =>
                             HandlePlayback(Read<PlaybackData>(data), type == "playback_resume"),
@@ -239,7 +255,14 @@ public sealed class PlayerCapService : IDisposable
         return UpdateClock(data.Position, state);
     }
 
-    private bool HandleSongInfo(SongInfoData? data, CancellationToken token)
+    private static string? GetCoverKey(SongInfoData? data)
+    {
+        if (string.IsNullOrWhiteSpace(data?.CoverBase64)) return data?.Cover;
+        // Keep a fixed-size identity instead of retaining the entire base64 string.
+        return Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(data.CoverBase64.AsSpan())));
+    }
+
+    private bool HandleSongInfo(SongInfoData? data, string? coverKey, CancellationToken token)
     {
         if (data == null) return false;
         string title = string.IsNullOrWhiteSpace(data.Name) ? data.Title?.Trim() ?? "" : data.Name.Trim();
@@ -255,7 +278,6 @@ public sealed class PlayerCapService : IDisposable
             _anchorTimestamp = Stopwatch.GetTimestamp();
         }
 
-        string? coverKey = string.IsNullOrWhiteSpace(data.CoverBase64) ? data.Cover : data.CoverBase64;
         if (!string.IsNullOrWhiteSpace(coverKey) && _coverRequestKey != coverKey)
         {
             _coverRequestKey = coverKey;
@@ -270,18 +292,29 @@ public sealed class PlayerCapService : IDisposable
         return changed;
     }
 
-    private bool HandleAllLyrics(AllLyricsData? data)
+    private sealed record PreparedLyrics(long TrackVersion, double Position, TimeSpan Duration,
+        LyricLine[] Lines, bool Changed);
+
+    private PreparedLyrics? PrepareLyrics(AllLyricsData? data)
     {
-        if (_track.IsEmpty || data == null ||
-            (!string.IsNullOrWhiteSpace(data.Title) && !MusicPlayers.SameText(data.Title, _track.Title)))
-            return false;
+        if (data == null) return null;
+        TrackInfo track;
+        long version;
+        lock (_gate)
+        {
+            track = _track;
+            version = _trackVersion;
+        }
+        if (track.IsEmpty ||
+            (!string.IsNullOrWhiteSpace(data.Title) && !MusicPlayers.SameText(data.Title, track.Title)))
+            return null;
 
         var ordered = (data.Lyrics ?? [])
-            .Where(line => line.Index is not < 0 && !string.IsNullOrWhiteSpace(line.Text) &&
+            .Where(line => line != null && line.Index is not < 0 && !string.IsNullOrWhiteSpace(line.Text) &&
                            ValidSeconds(line.PlayTime > 0 ? line.PlayTime : line.Timestamp))
             .OrderBy(line => line.PlayTime > 0 ? line.PlayTime : line.Timestamp)
             .ToArray();
-        var duration = ValidSeconds(data.Duration) ? TimeSpan.FromSeconds(data.Duration) : _track.Duration;
+        var duration = ValidSeconds(data.Duration) ? TimeSpan.FromSeconds(data.Duration) : track.Duration;
         var lyrics = new LyricLine[ordered.Length];
         for (int index = 0; index < ordered.Length; index++)
         {
@@ -300,11 +333,18 @@ public sealed class PlayerCapService : IDisposable
             };
         }
 
+        return new PreparedLyrics(version, data.Position, duration, lyrics,
+            duration != track.Duration || !SameLyrics(lyrics, track.Lyrics));
+    }
+
+    private bool ApplyLyrics(PreparedLyrics? data)
+    {
+        if (data == null || data.TrackVersion != _trackVersion) return false;
         bool positionChanged = UpdateClock(data.Position, _track.State);
-        _hasFullLyrics = lyrics.Length != 0;
+        _hasFullLyrics = data.Lines.Length != 0;
         _streamedLyrics.Clear();
-        if (duration == _track.Duration && SameLyrics(lyrics, _track.Lyrics)) return positionChanged;
-        _track = _track with { Duration = duration, Lyrics = lyrics.Length == 0 ? Array.Empty<LyricLine>() : lyrics };
+        if (!data.Changed) return positionChanged;
+        _track = _track with { Duration = data.Duration, Lyrics = data.Lines.Length == 0 ? Array.Empty<LyricLine>() : data.Lines };
         return true;
     }
 

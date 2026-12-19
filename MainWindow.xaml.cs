@@ -21,7 +21,7 @@ namespace MusicEdge;
 public partial class MainWindow : Window
 {
     private const double PanelWidth = 372;
-    private const double PanelHeight = 512;
+    private const double PanelHeight = 680;
     private const double PreviewWidth = 56;
     private const int PreviewDurationMs = 180;
     private const int ExpandDurationMs = 320;
@@ -69,6 +69,7 @@ public partial class MainWindow : Window
     private long _seekVersion;
     private bool _isMuted;
     private bool _suppressVolume;
+    private long _displayedSecond = -1;
     private byte[]? _artworkBytes;
     private long _artVersion;
     private int _activeLyricIndex = int.MinValue;
@@ -79,14 +80,19 @@ public partial class MainWindow : Window
     private DispatcherTimer? _toastTimer;
     private DispatcherTimer? _fullscreenTimer;
 
-    private static readonly Color DefaultAccent = Color.FromRgb(0xC4, 0xB0, 0xFF);
-    private static readonly Geometry PlayGeometry = ParseFrozenGeometry("M8,5v14l11,-7z");
-    private static readonly Geometry PauseGeometry = ParseFrozenGeometry("M6,19h4V5H6v14zm8,-14v14h4V5h-4z");
+    private static readonly Color DefaultAccent = Color.FromRgb(0xE7, 0xD4, 0xB7);
+    private static readonly Geometry PlayGeometry = ParseFrozenGeometry("M5,4 Q5,1 8,2.6 L20,10 Q23,12 20,14 L8,21.4 Q5,23 5,20 Z");
+    private static readonly Geometry PauseGeometry = ParseFrozenGeometry(
+        "M5,5 Q5,3 7,3 H8 Q10,3 10,5 V19 Q10,21 8,21 H7 Q5,21 5,19 Z " +
+        "M14,5 Q14,3 16,3 H17 Q19,3 19,5 V19 Q19,21 17,21 H16 Q14,21 14,19 Z");
 
     private const string VolumeIconData =
         "M4,9 H8 L12,5 V19 L8,15 H4 Z M15.5,9.5 C16.5,10.5 17,11.2 17,12 C17,12.8 16.5,13.5 15.5,14.5 M18,7 C20,8.5 21,10.1 21,12 C21,13.9 20,15.5 18,17";
     private const string VolumeMutedIconData =
         "M4,9 H8 L12,5 V19 L8,15 H4 Z M16,9 L21,15 M21,9 L16,15";
+
+    private static readonly Geometry Speaker = ParseFrozenGeometry(VolumeIconData);
+    private static readonly Geometry MutedSpeaker = ParseFrozenGeometry(VolumeMutedIconData);
 
     public MainWindow(AppSettings settings, bool showOnStartup = false)
     {
@@ -233,7 +239,7 @@ public partial class MainWindow : Window
     private void SetPanelX(int x, RECT work)
     {
         if (_hwnd == IntPtr.Zero) return;
-        int panelHeight = (int)Math.Round(PanelHeight * _dpiY);
+        int panelHeight = (int)Math.Round(Height * _dpiY);
         int top = work.Top + Math.Max(0, (work.Height - panelHeight) / 2);
 
         SetWindowPos(_hwnd, IntPtr.Zero, x, top, 0, 0,
@@ -265,10 +271,25 @@ public partial class MainWindow : Window
         EdgeProgressShift.X = left ? local : local - EdgeProgressHost.Width;
     }
 
+    private void FitPanel(RECT work)
+    {
+        Height = Math.Min(PanelHeight, work.Height / _dpiY);
+        // Give the lyric and control rows priority on short work areas.
+        FitCover();
+    }
+
+    private void FitCover()
+    {
+        bool noLyrics = !_track.IsEmpty && Lyrics.Count == 0;
+        double height = Math.Clamp(Height - (noLyrics ? 209 : 327), 130, 471);
+        CoverRow.Height = new GridLength(height);
+        AlbumArtLayer.Opacity = Math.Clamp((height - 80) / 200, .28, 1);
+    }
+
     private void SnapToState(PanelState state)
     {
         var work = GetWorkArea();
-        Height = Math.Min(PanelHeight, work.Height / _dpiY);
+        FitPanel(work);
         _state = state;
         SetPanelX(GetTargetX(state, work), work);
     }
@@ -286,7 +307,9 @@ public partial class MainWindow : Window
 
         PanelBorder.CornerRadius = radius;
         Rail.CornerRadius = radius;
-        CoverGlow.CornerRadius = radius;
+        AlbumArtLayer.CornerRadius = SleeveShade.CornerRadius = left
+            ? new CornerRadius(0, 15, 0, 0)
+            : new CornerRadius(15, 0, 0, 0);
         PanelBorder.BorderThickness = left
             ? new Thickness(0, 1, 1, 1)
             : new Thickness(1, 1, 0, 1);
@@ -337,7 +360,7 @@ public partial class MainWindow : Window
         CancelAnimation();
 
         _animWork = GetWorkArea();
-        Height = Math.Min(PanelHeight, _animWork.Height / _dpiY);
+        FitPanel(_animWork);
         _animFromX = GetWindowX();
         _lastFrameX = _animFromX;
         _animToX = GetTargetX(target, _animWork);
@@ -411,6 +434,7 @@ public partial class MainWindow : Window
         if (_settings.DisableInFullscreen && EdgeDetector.IsForegroundFullScreen(_hwnd)) return;
 
         _state = PanelState.Preview;
+        UpdateArtwork(_track.ThumbnailBytes, true);
         UpdatePanelLayers(PreviewWidth);
         Opacity = 1;
         _music.IsPanelVisible = true;
@@ -428,10 +452,15 @@ public partial class MainWindow : Window
 
     private void ShowExpanded()
     {
-        if (_state == PanelState.Expanded && !_animating) return;
+        if (_state == PanelState.Expanded && !_animating)
+        {
+            SnapToState(PanelState.Expanded);
+            return;
+        }
 
         // Starting from the tray has no rail to transition from.
         _state = PanelState.Expanded;
+        UpdateArtwork(_track.ThumbnailBytes, true);
         if (_isPinned) UpdatePanelLayers(PanelWidth);
         Opacity = 1;
         _music.IsPanelVisible = true;
@@ -455,6 +484,7 @@ public partial class MainWindow : Window
 
         _state = PanelState.Preview;
         SeekHint.Visibility = Visibility.Collapsed;
+        DismissArtwork();
         _volumeTimer.Stop();
         StopLyricTransition();
         AnimateTo(PanelState.Preview, CollapseDurationMs, () =>
@@ -475,6 +505,7 @@ public partial class MainWindow : Window
         if (SliderSeek.IsMouseCaptured) SliderSeek.ReleaseMouseCapture();
         SeekHint.Visibility = Visibility.Collapsed;
         _volumeTimer.Stop();
+        DismissArtwork();
         _music.IsPanelVisible = false;
         StopLyricTransition();
         AnimateTo(PanelState.Hidden, HideDurationMs, () =>
@@ -488,7 +519,11 @@ public partial class MainWindow : Window
 
     private void StartFullscreenWatch()
     {
-        if (!_settings.DisableInFullscreen) return;
+        if (!_settings.DisableInFullscreen || _isPinned)
+        {
+            StopFullscreenWatch();
+            return;
+        }
 
         _fullscreenTimer ??= new DispatcherTimer
         {
@@ -633,12 +668,20 @@ public partial class MainWindow : Window
 
         if (songChanged || lyricsChanged || _state != PanelState.Hidden)
             UpdatePosition(track.Position);
-        if (songChanged || !ReferenceEquals(_artworkBytes, track.ThumbnailBytes))
+        if (_state == PanelState.Hidden)
+        {
+            // Do not spend CPU decoding large sleeves until the rail is requested.
+            if (_artworkBytes != null && !ReferenceEquals(_artworkBytes, track.ThumbnailBytes))
+                UpdateArtwork(null, true);
+        }
+        else if (songChanged || !ReferenceEquals(_artworkBytes, track.ThumbnailBytes))
             UpdateArtwork(track.ThumbnailBytes, songChanged);
     }
 
     private void UpdateBridgeStatus()
     {
+        FitCover();
+        LyricLines.Visibility = Lyrics.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         BtnClear.Visibility = _localLyrics == null ? Visibility.Collapsed : Visibility.Visible;
         BtnImport.Content = _localLyrics == null ? "导入 LRC" : "替换 LRC";
         if (Lyrics.Count == 0)
@@ -672,8 +715,7 @@ public partial class MainWindow : Window
     {
         _activeLyricLine = null;
         StopLyricTransition();
-        SetLyricTexts("", "暂无同步歌词", "导入 LRC 文件，跟随进度看歌词。", "");
-        LyricAccent.Opacity = 0.65;
+        SetLyricTexts("", "", "", "");
         UpdateRailLyric(_track.IsEmpty ? "待机" : _track.Title, highlight: false);
     }
 
@@ -692,7 +734,6 @@ public partial class MainWindow : Window
         bool changed = current?.Start != _activeLyricLine?.Start || current?.Text != _activeLyricLine?.Text;
         _activeLyricLine = current;
         SetLyricTexts(previous?.Text ?? "", current?.Text ?? "等待歌词", current?.Translation ?? "", next?.Text ?? "");
-        LyricAccent.Opacity = current == null ? 0.65 : 1;
         UpdateRailLyric(current?.Text ?? _track.Title, highlight: current != null);
         if (changed && current != null && _state == PanelState.Expanded && _track.State == PlaybackState.Playing &&
             !_isSeeking && !_seekPending && SystemParameters.ClientAreaAnimation)
@@ -740,13 +781,19 @@ public partial class MainWindow : Window
         // Keep the current line and source controls visible on short work areas.
         double space = LyricBlock.ActualHeight - 34;
         double lineHeight = TxtLyricCurrent.LineHeight;
-        bool compact = space < lineHeight + 56 + 39;
+        if (space <= 0 || LyricBlock.ActualWidth <= 0) return;
+        // Measure only on line or layout changes. Reserve the actual wrapped
+        // height before spending any remaining space on neighbouring lines.
+        TxtLyricCurrent.MaxHeight = 3 * lineHeight;
+        TxtLyricCurrent.Measure(new Size(LyricBlock.ActualWidth, double.PositiveInfinity));
+        double required = Math.Max(lineHeight, TxtLyricCurrent.DesiredSize.Height);
+        bool compact = space < required + 56 + 39;
         TxtLyricTranslation.MaxHeight = compact ? 17 : 34;
         if (TxtLyricTranslation.Visibility == Visibility.Visible)
             space -= TxtLyricTranslation.MaxHeight + 5;
-        bool showNext = TxtLyricNext.Text.Length > 0 && space >= lineHeight + 28;
+        bool showNext = TxtLyricNext.Text.Length > 0 && space >= required + 28;
         if (showNext) space -= 28;
-        bool showPrevious = TxtLyricPrev.Text.Length > 0 && space >= lineHeight + 28;
+        bool showPrevious = TxtLyricPrev.Text.Length > 0 && space >= required + 28;
         if (showPrevious) space -= 28;
         BtnLyricNext.Visibility = showNext ? Visibility.Visible : Visibility.Collapsed;
         BtnLyricPrev.Visibility = showPrevious ? Visibility.Visible : Visibility.Collapsed;
@@ -760,7 +807,7 @@ public partial class MainWindow : Window
         TxtLyricCurrent.ToolTip = current;
         TxtLyricTranslation.Text = translation;
         TxtLyricTranslation.ToolTip = translation;
-        bool showTranslation = translation.Length > 0 && (_settings.ShowTranslation || Lyrics.Count == 0);
+        bool showTranslation = translation.Length > 0 && _settings.ShowTranslation;
         TxtLyricTranslation.Visibility = showTranslation ? Visibility.Visible : Visibility.Collapsed;
         TxtLyricNext.Text = next;
         FitLyrics();
@@ -815,8 +862,12 @@ public partial class MainWindow : Window
     {
         if (!_isSeeking && !_seekPending)
         {
-            var elapsed = _track.IsEmpty ? "--:--" : FormatTime(position);
-            if (TxtElapsed.Text != elapsed) TxtElapsed.Text = elapsed;
+            long second = _track.IsEmpty ? -1 : position.Ticks / TimeSpan.TicksPerSecond;
+            if (_displayedSecond != second)
+            {
+                _displayedSecond = second;
+                TxtElapsed.Text = _track.IsEmpty ? "--:--" : FormatTime(position);
+            }
             if (!_track.IsEmpty)
                 SliderSeek.Value = Math.Clamp(position.TotalSeconds, 0, SliderSeek.Maximum);
             else
@@ -830,6 +881,7 @@ public partial class MainWindow : Window
     {
         bool playing = _track.State == PlaybackState.Playing && !_track.IsEmpty;
         PlayIcon.Data = RailPlayIcon.Data = playing ? PauseGeometry : PlayGeometry;
+        PlayIcon.Margin = RailPlayIcon.Margin = playing ? default : new Thickness(3, 0, 0, 0);
         BtnPlayPause.IsEnabled = BtnRailPlay.IsEnabled = _track.CanControl(PlaybackControls.PlayPause);
         BtnPlayPause.ToolTip = BtnRailPlay.ToolTip = playing ? "暂停" : "播放";
         BtnPrevious.IsEnabled = _track.CanControl(PlaybackControls.Previous);
@@ -853,14 +905,15 @@ public partial class MainWindow : Window
     private void UpdateEdgeProgress(TimeSpan position)
     {
         bool hasProgress = !_track.IsEmpty && _track.Duration > TimeSpan.Zero;
+        double progress = hasProgress ? Math.Clamp(position / _track.Duration, 0, 1) : 0;
         if (EdgeProgressFill.RenderTransform is ScaleTransform scale)
-            scale.ScaleY = hasProgress ? Math.Clamp(position / _track.Duration, 0, 1) : 0;
+            scale.ScaleY = progress;
         EdgeProgressFill.Opacity = hasProgress ? 1 : 0;
     }
 
     private void SetShuffleVisual()
     {
-        BtnShuffle.Foreground = (Brush)FindResource(_track.IsShuffleActive ? "AccentBrush" : "TextSecondary");
+        BtnShuffle.Foreground = (Brush)FindResource(_track.IsShuffleActive ? "Indicator" : "TextSecondary");
         BtnShuffle.ToolTip = !BtnShuffle.IsEnabled ? "当前播放器不支持随机播放控制" : _track.IsShuffleActive ? "随机播放：开" : "随机播放：关";
     }
 
@@ -869,7 +922,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(bytes, _artworkBytes)) return;
         _artworkBytes = bytes;
         long version = Interlocked.Increment(ref _artVersion);
-        if (songChanged || bytes == null)
+        if (bytes == null || (songChanged && AlbumArtBrush.ImageSource != FindResource("DefaultCover")))
             ApplyArtwork(null);
         if (bytes == null) return;
 
@@ -882,7 +935,7 @@ public partial class MainWindow : Window
                 if (!_artworkCache.TryGetValue(key, out var artwork))
                 {
                     artwork = DecodeArtwork(bytes);
-                    if (_artworkCache.Count >= 8)
+                    if (_artworkCache.Count >= 4)
                         _artworkCache.Remove(_artworkCache.Keys.First());
                     _artworkCache.Add(key, artwork);
                 }
@@ -894,16 +947,13 @@ public partial class MainWindow : Window
 
     private void ApplyArtwork(ArtworkResult? artwork)
     {
-        AlbumArtBrush.ImageSource = MiniArtBrush.ImageSource = artwork?.Image;
-        AlbumArtLayer.Opacity = MiniArtLayer.Opacity = artwork != null ? 1 : 0;
+        var image = artwork?.Image ?? (BitmapImage)FindResource("DefaultCover");
+        AlbumArtBrush.ImageSource = MiniArtBrush.ImageSource = image;
+        if (FullCover.Visibility == Visibility.Visible) FullCoverImage.Source = image;
         var accent = artwork?.Accent ?? DefaultAccent;
         Resources["AccentBrush"] = new SolidColorBrush(accent);
         LyricLightOuter.Color = Color.FromArgb(0x12, accent.R, accent.G, accent.B);
         LyricLightCenter.Color = Color.FromArgb(0x44, accent.R, accent.G, accent.B);
-
-        SetShuffleVisual();
-        UpdatePinVisual();
-        UpdateVolumeVisual();
     }
 
     private static ArtworkResult? DecodeArtwork(byte[] bytes)
@@ -920,10 +970,10 @@ public partial class MainWindow : Window
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
-            if (Math.Max(width, height) > 160)
+            if (Math.Max(width, height) > 800)
             {
-                if (width >= height) image.DecodePixelWidth = 160;
-                else image.DecodePixelHeight = 160;
+                if (width >= height) image.DecodePixelWidth = 800;
+                else image.DecodePixelHeight = 800;
             }
             image.StreamSource = stream;
             image.EndInit();
@@ -1087,7 +1137,7 @@ public partial class MainWindow : Window
     private void FlashLike()
     {
         var original = BtnLike.Foreground;
-        BtnLike.Foreground = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
+        BtnLike.Foreground = (Brush)FindResource("Indicator");
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(520) };
         timer.Tick += (_, _) =>
@@ -1279,6 +1329,7 @@ public partial class MainWindow : Window
     {
         if (!_isSeeking) return;
         var preview = TimeSpan.FromSeconds(e.NewValue);
+        _displayedSecond = long.MinValue;
         TxtElapsed.Text = FormatTime(preview);
         UpdateLyricForPosition(preview);
         UpdateEdgeProgress(preview);
@@ -1332,10 +1383,10 @@ public partial class MainWindow : Window
 
     private void UpdateVolumeVisual()
     {
-        VolumeIcon.Data = Geometry.Parse(_isMuted ? VolumeMutedIconData : VolumeIconData);
+        VolumeIcon.Data = _isMuted ? MutedSpeaker : Speaker;
         BtnMute.Foreground = _isMuted
-            ? TryFindResource("AccentBrush") as Brush ?? Brushes.White
-            : TryFindResource("TextSecondary") as Brush ?? Brushes.Gray;
+            ? (Brush)FindResource("Indicator")
+            : (Brush)FindResource("TextSecondary");
         BtnMute.ToolTip = _isMuted ? "取消静音" : "静音";
     }
 
@@ -1350,15 +1401,15 @@ public partial class MainWindow : Window
         UpdatePinVisual();
         ShowToast(_isPinned ? "面板已固定" : "面板将自动隐藏");
 
-        if (_isPinned)
-            StartFullscreenWatch();
+        if (_isPinned) StopFullscreenWatch();
+        else StartFullscreenWatch();
     }
 
     private void UpdatePinVisual()
     {
         BtnPin.Foreground = _isPinned
-            ? TryFindResource("AccentBrush") as Brush ?? Brushes.White
-            : TryFindResource("TextSecondary") as Brush ?? Brushes.Gray;
+            ? (Brush)FindResource("Indicator")
+            : (Brush)FindResource("TextSecondary");
         BtnPin.ToolTip = _isPinned ? "取消固定" : "固定面板";
     }
 
@@ -1368,6 +1419,38 @@ public partial class MainWindow : Window
         _edge.SetPinned(false);
         UpdatePinVisual();
         HidePanel();
+    }
+
+    private void ViewArt_Click(object sender, RoutedEventArgs e)
+    {
+        FullCoverImage.Source = AlbumArtBrush.ImageSource;
+        PlayerSurface.Visibility = Visibility.Hidden;
+        FullCover.Visibility = Visibility.Visible;
+        FullCover.Focus();
+    }
+
+    private void CloseArt_Click(object sender, RoutedEventArgs e)
+    {
+        DismissArtwork();
+        BtnViewArt.Focus();
+    }
+
+    private void DismissArtwork()
+    {
+        PlayerSurface.Visibility = Visibility.Visible;
+        FullCover.Visibility = Visibility.Collapsed;
+        FullCoverImage.Source = null;
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (FullCover.IsVisible && e.Key == Key.Escape)
+        {
+            DismissArtwork();
+            BtnViewArt.Focus();
+            e.Handled = true;
+        }
+        base.OnPreviewKeyDown(e);
     }
 
     private void BtnSettings_Click(object sender, RoutedEventArgs e)
@@ -1417,6 +1500,7 @@ public partial class MainWindow : Window
 
         CancelAnimation();
         _isPinned = true;
+        StopFullscreenWatch();
         _edge.SetPinned(true);
         UpdatePinVisual();
         Opacity = 1;

@@ -157,6 +157,25 @@ Check(switched.Lyrics.Count == 0 && switched.Position == TimeSpan.FromSeconds(7)
 await Send("""{"type":"all_lyrics","data":{"title":"夜曲","duration":125,"position":7,"lyrics":[{"index":1,"timestamp":5,"text":"然后"},{"index":0,"timestamp":1,"text":"开始"}]}}""");
 var full = await WaitFor((_, track) => track.Lyrics.Count == 2);
 Check(full.Duration == TimeSpan.FromSeconds(125) && full.Lyrics[0].Text == "开始", "Full lyrics are sorted");
+
+// A repeated full snapshot may advance the paused clock without invalidating
+// the lyric controls. Invalid rows must not disconnect the bridge.
+await Send("""{"type":"all_lyrics","data":{"position":8,"lyrics":[null,{"timestamp":1,"text":"开始"},{"timestamp":5,"text":"然后"}]}}""");
+var repeated = await WaitFor((_, track) => track.Position == TimeSpan.FromSeconds(8));
+Check(ReferenceEquals(full.Lyrics, repeated.Lyrics) && repeated.Duration == full.Duration,
+    "Duplicate full lyrics keep the existing list and inherit duration");
+
+// Exercise fragmented frames larger than the normal receive buffer and the
+// single-packet path that follows them. These are synthetic bytes, not an image.
+var cover = new byte[240 * 1024];
+cover[^1] = 42;
+await Send(JsonSerializer.Serialize(new { type = "song_info_update",
+    data = new { name = "夜曲", singer = "周杰伦", cover_base64 = Convert.ToBase64String(cover) } }));
+var withCover = await WaitFor((_, track) => track.ThumbnailBytes != null);
+Check(withCover.ThumbnailBytes!.SequenceEqual(cover) && ReferenceEquals(full.Lyrics, withCover.Lyrics),
+    "Large fragmented cover preserves the current lyrics");
+await Send("""{"type":"playback_pause","data":{"position":9}}""");
+await WaitFor((_, track) => track.Position == TimeSpan.FromSeconds(9));
 await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "fixture done", token);
 var disconnected = await WaitFor((connection, _) => connection == PlayerCapConnection.Disconnected);
 Check(disconnected.IsEmpty && disconnected.Lyrics.Count == 0, "Disconnect clears bridge snapshot");

@@ -107,17 +107,21 @@ public sealed class MusicSourceManager : IDisposable
             connection == PlayerCapConnection.Connected ? cap?.Track : null,
             _smtc.HasMaterialMusicSession, _smtc.HasOtherPlayback);
 
-        // Position updates do not invalidate the metadata or lyric controls.
-        if (_current != (snapshot with { Position = TimeSpan.Zero }))
+        // The panel consumes the position in TrackChanged. Do not update
+        // the slider and lyrics again in the same dispatcher pass.
+        var metadata = snapshot.Position == TimeSpan.Zero ? snapshot : snapshot with { Position = TimeSpan.Zero };
+        bool trackChanged = _current != metadata;
+        if (trackChanged)
         {
-            _current = snapshot with { Position = TimeSpan.Zero };
+            _current = metadata;
+            _lastPublishedPosition = snapshot.Position;
             TrackChanged?.Invoke(snapshot);
         }
         if (connectionChanged)
             SourceStatusChanged?.Invoke(connection);
 
         UpdateTicker();
-        if (_panelVisible) PublishPosition();
+        if (_panelVisible && !trackChanged) PublishPosition();
     }
 
     internal static TrackInfo SelectTrack(TrackInfo system, TrackInfo? bridge,

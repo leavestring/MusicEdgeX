@@ -15,12 +15,13 @@
     <Product>MusicEdgeX</Product>
     <Description>Edge-hidden music control panel for Windows</Description>
     <Authors>leavestring</Authors>
-    <Version>2.1.0</Version>
-    <AssemblyVersion>2.1.0.0</AssemblyVersion>
-    <FileVersion>2.1.0.0</FileVersion>
+    <Version>2.2.0</Version>
+    <AssemblyVersion>2.2.0.0</AssemblyVersion>
+    <FileVersion>2.2.0.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
+    <Resource Include="Assets\Nocturne.png" />
   </ItemGroup>
 </Project>

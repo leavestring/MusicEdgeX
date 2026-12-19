@@ -26,7 +26,7 @@ public sealed class SMTCMusicService : IDisposable
     private TrackInfo _track = new();
     private TimeSpan _anchorPosition;
     private long _anchorTimestamp;
-    private long _artVersion;
+    private CancellationTokenSource? _artworkRequest;
     private long _seekTimestamp;
     private long _lastTimelineTimestamp = long.MinValue;
     private TimeSpan _lastTimelinePosition;
@@ -71,13 +71,12 @@ public sealed class SMTCMusicService : IDisposable
     {
         try
         {
-            int pending;
-            while (_running && (pending = Interlocked.Exchange(ref _pending, 0)) != 0)
-            {
-                try { await RefreshAsync(pending); }
-                catch (Exception ex) { Debug.WriteLine(ex); }
-            }
+            // Always return to the dispatcher between batches. A busy player
+            // can otherwise keep a synchronous timeline refresh loop running.
+            int pending = Interlocked.Exchange(ref _pending, 0);
+            if (_running && pending != 0) await RefreshAsync(pending);
         }
+        catch (Exception ex) { Debug.WriteLine(ex); }
         finally
         {
             Interlocked.Exchange(ref _refreshScheduled, 0);
@@ -217,17 +216,22 @@ public sealed class SMTCMusicService : IDisposable
             }
         }
 
-        string sourceId = session.SourceAppUserModelId ?? string.Empty;
-        next = next with
+        // A timeline notification does not change the session identity or
+        // buttons. PlaybackInfoChanged and the fallback still refresh both.
+        if (reason != RefreshTimeline || readMedia || state != _track.State || duration != _track.Duration)
         {
-            State = state,
-            Duration = duration,
-            SourceAppId = sourceId,
-            SourceName = MusicPlayers.DisplayName(MusicPlayers.FromAppId(sourceId)),
-            HasMediaSession = true,
-            Controls = GetControls(playback, state),
-            IsShuffleActive = playback?.IsShuffleActive ?? false
-        };
+            string sourceId = session.SourceAppUserModelId ?? string.Empty;
+            next = next with
+            {
+                State = state,
+                Duration = duration,
+                SourceAppId = sourceId,
+                SourceName = MusicPlayers.DisplayName(MusicPlayers.FromAppId(sourceId)),
+                HasMediaSession = true,
+                Controls = GetControls(playback, state),
+                IsShuffleActive = playback?.IsShuffleActive ?? false
+            };
+        }
 
         if (_seekTimestamp != 0)
         {
@@ -252,6 +256,7 @@ public sealed class SMTCMusicService : IDisposable
             _lastTimelineTimestamp = timelineTimestamp;
             _lastTimelinePosition = timelinePosition;
         }
+        if (songChanged) CancelArtwork();
         if (contextChanged || next != _track ||
             (state == PlaybackState.Paused && position != previousPosition))
         {
@@ -259,9 +264,11 @@ public sealed class SMTCMusicService : IDisposable
             Changed?.Invoke();
         }
 
-        if (songChanged) ++_artVersion;
-        if (media?.Thumbnail != null && _track.ThumbnailBytes == null)
-            _ = ReadArtworkAsync(media, ++_artVersion);
+        if (_running && _artworkRequest == null && _track.ThumbnailBytes == null && media?.Thumbnail is { } thumbnail)
+        {
+            _artworkRequest = new CancellationTokenSource();
+            _ = ReadArtworkAsync(thumbnail, _artworkRequest);
+        }
     }
 
     private static (GlobalSystemMediaTransportControlsSession? Session,
@@ -331,25 +338,39 @@ public sealed class SMTCMusicService : IDisposable
         _seekTimestamp = 0;
         _lastTimelineTimestamp = long.MinValue;
         _lastTimelinePosition = TimeSpan.Zero;
-        ++_artVersion;
+        CancelArtwork();
+    }
+
+    private void CancelArtwork()
+    {
+        var request = _artworkRequest;
+        _artworkRequest = null;
+        request?.Cancel();
     }
 
     private async Task ReadArtworkAsync(
-        GlobalSystemMediaTransportControlsSessionMediaProperties media, long version)
+        Windows.Storage.Streams.IRandomAccessStreamReference thumbnail, CancellationTokenSource request)
     {
-        if (media.Thumbnail == null) return;
+        var token = request.Token;
         try
         {
-            using var stream = await media.Thumbnail.OpenReadAsync();
-            if (stream.Size is 0 or > MaxThumbnailBytes || !_running || version != _artVersion) return;
-            var bytes = new byte[(int)stream.Size];
+            using var stream = await thumbnail.OpenReadAsync().AsTask(token);
+            var size = stream.Size;
+            if (size is 0 or > MaxThumbnailBytes || token.IsCancellationRequested) return;
+            var bytes = new byte[(int)size];
             using var reader = stream.AsStream();
-            await reader.ReadExactlyAsync(bytes);
-            if (!_running || version != _artVersion) return;
+            await reader.ReadExactlyAsync(bytes, token);
+            if (token.IsCancellationRequested) return;
             _track = _track with { ThumbnailBytes = bytes };
             Changed?.Invoke();
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) { Debug.WriteLine(ex); }
+        finally
+        {
+            if (ReferenceEquals(_artworkRequest, request)) _artworkRequest = null;
+            request.Dispose();
+        }
     }
 
     public Task<bool> TogglePlayPauseAsync(string appId) => ExecuteAsync(appId, PlaybackControls.PlayPause,
@@ -479,6 +500,7 @@ public sealed class SMTCMusicService : IDisposable
     {
         _running = false;
         _fallback.Stop();
+        CancelArtwork();
         DetachSelectedSession();
         foreach (var session in _observed)
         {

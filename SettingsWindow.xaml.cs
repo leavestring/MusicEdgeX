@@ -1,5 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using MusicEdge.Helpers;
 using MusicEdge.Models;
 using MusicEdge.Services;
 
@@ -16,12 +20,15 @@ public partial class SettingsWindow : Window
     {
         _draft = settings.Clone();
         InitializeComponent();
-        MaxHeight = Math.Max(MinHeight, SystemParameters.WorkArea.Height - 24);
+        MaxHeight = Math.Max(0, SystemParameters.WorkArea.Height - 24);
+        SourceInitialized += (_, _) => FitWorkArea();
+        DpiChanged += (_, _) => Dispatcher.InvokeAsync(FitWorkArea);
 
         SliderSize.ValueChanged += (_, _) => UpdateValueLabels();
         CbTranslation.Checked += (_, _) => UpdateValueLabels();
         CbTranslation.Unchecked += (_, _) => UpdateValueLabels();
         TxtCapHost.TextChanged += (_, _) => TxtError.Visibility = Visibility.Collapsed;
+        CbPlayerCap.Unchecked += (_, _) => TxtError.Visibility = Visibility.Collapsed;
         SliderHover.ValueChanged += (_, _) => UpdateValueLabels();
         SliderCollapse.ValueChanged += (_, _) => UpdateValueLabels();
         SliderHide.ValueChanged += (_, _) => UpdateValueLabels();
@@ -31,6 +38,18 @@ public partial class SettingsWindow : Window
         SliderLyricOffset.ValueChanged += (_, _) => UpdateValueLabels();
 
         LoadSettings();
+    }
+
+    private void FitWorkArea()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        var monitor = Win32Interop.MonitorFromWindow(handle, Win32Interop.MONITOR_DEFAULTTONEAREST);
+        var info = new Win32Interop.MONITORINFO { cbSize = Marshal.SizeOf<Win32Interop.MONITORINFO>() };
+        if (!Win32Interop.GetMonitorInfo(monitor, ref info)) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        MaxHeight = Math.Max(0, info.rcWork.Height / dpi.DpiScaleY - 24);
+        MaxWidth = Math.Max(0, info.rcWork.Width / dpi.DpiScaleX - 24);
     }
 
     private void LoadSettings()
@@ -99,8 +118,10 @@ public partial class SettingsWindow : Window
             Pages.SelectedIndex = 2;
             TxtError.Text = "请输入主机名或地址和端口，例如 127.0.0.1:8765";
             TxtError.Visibility = Visibility.Visible;
+            Pages.UpdateLayout();
             TxtCapHost.Focus();
             TxtCapHost.SelectAll();
+            TxtError.BringIntoView();
             return;
         }
         ResultSettings = _draft.Clone();
